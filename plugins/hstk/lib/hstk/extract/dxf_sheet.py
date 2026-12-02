@@ -16,6 +16,11 @@ _LINE_TYPES = {"LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELL
 _INT = re.compile(r"^\d+$")
 
 
+def has_extent(entity) -> bool:
+    """True when ezdxf can compute a bounding box for the entity."""
+    return bool(bbox.extents([entity]).has_data)
+
+
 def _rel(profile, dxf_path: Path) -> str:
     root = Path(profile.root).resolve()
     try:
@@ -176,7 +181,7 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
     with_extent = 0
     for e in msp:
         counts[e.dxftype()] += 1
-        with_extent += bool(bbox.extents([e]).has_data)
+        with_extent += has_extent(e)
         if e.dxftype() in _LINE_TYPES:
             lt = e.dxf.linetype
             if lt.upper() == "BYLAYER":

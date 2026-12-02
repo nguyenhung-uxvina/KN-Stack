@@ -11,21 +11,27 @@ import ezdxf
 from ezdxf import bbox
 
 from hstk.contracts import Fact, Locator
+from hstk.extract.dxf_sheet import has_extent
 from hstk.extract.inventory import discover_sheets
 
 EXTRACTOR = "combined@0.1.0"
 DEFAULT_ODA = r"C:\Program Files\ODA\ODAFileConverter\ODAFileConverter.exe"
 
 
-def _fact(kind: str, doc: str, sheet: int | None, key: str, value: dict) -> Fact:
+def _fact(kind: str, doc: str, sheet: int | None, key: str, value: dict, quality: str = "CLEAN") -> Fact:
     return Fact(fact_id=f"{kind}:{doc}:{key}", kind=kind, locator=Locator(document=doc, sheet=sheet),
-                value=value, extractor=EXTRACTOR)
+                value=value, extractor=EXTRACTOR, quality=quality)
 
 
 def _converter() -> Path | None:
     for cand in (os.environ.get("HSTK_ODA"), DEFAULT_ODA):
-        if cand and Path(cand).is_file():
-            return Path(cand)
+        if not cand:
+            continue
+        c = Path(cand)
+        if c.is_dir():
+            c = c / "ODAFileConverter.exe"
+        if c.is_file():
+            return c
     return None
 
 
@@ -42,9 +48,15 @@ def _roundtrip(profile, doc_types: Counter) -> dict:
             (tin / src.name).write_bytes(src.read_bytes())
             subprocess.run([str(exe), str(tin), str(tout), "ACAD2018", "DXF", "0", "1", "*.DWG"],
                            check=True, capture_output=True, timeout=300)
-            out = next(tout.glob("*.dxf"))
+            out = next(tout.glob("*.dxf"), None)
+            if out is None:
+                return {"available": True, "by_type_equal": None, "error": "bộ chuyển không tạo ra tệp DXF"}
             back = Counter(e.dxftype() for e in ezdxf.readfile(str(out)).modelspace())
         return {"available": True, "by_type_equal": back == doc_types}
+    except subprocess.CalledProcessError as e:
+        tail = (e.stderr or b"").decode("utf-8", "replace").strip()[-300:]
+        return {"available": True, "by_type_equal": None,
+                "error": f"bộ chuyển thoát với mã {e.returncode}: {tail}"}
     except Exception as e:  # converter failure is reported, never raised
         return {"available": True, "by_type_equal": None, "error": str(e)}
 
@@ -54,7 +66,11 @@ def extract_combined(profile) -> list[Fact]:
     if comb is None:
         return []
     root = Path(profile.root)
-    msp = ezdxf.readfile(str(root / comb.dxf)).modelspace()
+    try:
+        msp = ezdxf.readfile(str(root / comb.dxf)).modelspace()
+    except Exception as e:  # missing or corrupt combined DXF: report, never raise
+        return [_fact("combined_total", comb.dxf, None, "combined_total",
+                      {"error": str(e) or type(e).__name__}, quality="UNREADABLE")]
     sheets = discover_sheets(profile)
     cells = {n: comb.origin(n) for n in range(1, max(sheets, default=0) + 1)}
     in_cell: Counter[int] = Counter()
@@ -63,10 +79,10 @@ def extract_combined(profile) -> list[Fact]:
     for e in msp:
         total += 1
         types[e.dxftype()] += 1
-        box = bbox.extents([e])
-        if not box.has_data:
+        if not has_extent(e):
             no_extent += 1
             continue
+        box = bbox.extents([e])
         cx, cy = box.center.x, box.center.y
         for n, (ox, oy) in cells.items():
             if (ox <= cx < ox + comb.cell_dx

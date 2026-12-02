@@ -73,7 +73,7 @@ def test_no_combined_gives_nothing(tmp_path):
 
 def test_dwg_absent_is_not_error(tmp_path, monkeypatch):
     p = make_fake_dossier(tmp_path)
-    (tmp_path / "ban_ve" / "bo_gop.dwg").write_bytes(b"dummy")
+    (Path(p.root) / "ban_ve" / "bo_gop.dwg").write_bytes(b"dummy")
     p = p.model_copy(update={"combined": p.combined.model_copy(update={"dwg": "ban_ve/bo_gop.dwg"})})
     monkeypatch.setenv("HSTK_ODA", str(tmp_path / "nope.exe"))
     monkeypatch.setattr(combined_mod, "DEFAULT_ODA", str(tmp_path / "nope2.exe"))
@@ -85,3 +85,156 @@ def test_dwg_absent_is_not_error(tmp_path, monkeypatch):
 
 def test_no_dwg_no_roundtrip_fact(tmp_path):
     assert _of(extract_combined(make_fake_dossier(tmp_path)), "dwg_roundtrip") == []
+
+
+# ---- fix round 1 ----
+import sys
+
+import ezdxf
+import pymupdf as fitz
+
+
+def _listing(root):
+    root = Path(root)
+    return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if "_hstk" not in p.relative_to(root).parts)
+
+
+def _with_dwg(tmp_path, **kw):
+    p = make_fake_dossier(tmp_path / "d", **kw)
+    root = Path(p.root)
+    (root / "ban_ve" / "bo_gop.dwg").write_bytes(b"dummy")
+    return p.model_copy(update={"combined": p.combined.model_copy(update={"dwg": "ban_ve/bo_gop.dwg"})})
+
+
+def _stub(tmp_path, monkeypatch, body: str) -> None:
+    """Install a fake ODA converter; body runs with in_dir, out_dir (Path) defined."""
+    script = tmp_path / "stub.py"
+    script.write_text(
+        "import sys, shutil\nfrom pathlib import Path\n"
+        "in_dir, out_dir = Path(sys.argv[1]), Path(sys.argv[2])\n"
+        "assert sys.argv[3:7] == ['ACAD2018', 'DXF', '0', '1'], sys.argv\n"
+        "assert any(in_dir.glob('*.dwg')), 'dwg not copied to in_dir'\n" + body,
+        encoding="utf-8")
+    shim = tmp_path / "oda.cmd"
+    shim.write_text(f'@echo off\r\n"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+    monkeypatch.setenv("HSTK_ODA", str(shim))
+    monkeypatch.setattr(combined_mod, "DEFAULT_ODA", str(tmp_path / "nope.exe"))
+
+
+def _roundtrip(p):
+    return _of(extract_combined(p), "dwg_roundtrip")[0].value
+
+
+def test_dwg_roundtrip_equal(tmp_path, monkeypatch):
+    p = _with_dwg(tmp_path)
+    src = Path(p.root) / p.combined.dxf
+    _stub(tmp_path, monkeypatch, f"shutil.copy(r'{src}', out_dir / 'x.dxf')\n")
+    before = _listing(p.root)
+    assert _roundtrip(p) == {"available": True, "by_type_equal": True}
+    assert _listing(p.root) == before
+
+
+def test_dwg_roundtrip_different(tmp_path, monkeypatch):
+    p = _with_dwg(tmp_path)
+    src = Path(p.root) / p.combined.dxf
+    _stub(tmp_path, monkeypatch,
+          f"import ezdxf\nd = ezdxf.readfile(r'{src}')\nd.modelspace().add_line((0, 0), (5, 5))\n"
+          "d.saveas(out_dir / 'x.dxf')\n")
+    before = _listing(p.root)
+    assert _roundtrip(p) == {"available": True, "by_type_equal": False}
+    assert _listing(p.root) == before
+
+
+def test_dwg_roundtrip_converter_fails(tmp_path, monkeypatch):
+    p = _with_dwg(tmp_path)
+    _stub(tmp_path, monkeypatch, "sys.stderr.write('boom text')\nsys.exit(3)\n")
+    before = _listing(p.root)
+    v = _roundtrip(p)
+    assert v["available"] is True and v["by_type_equal"] is None
+    assert "3" in v["error"] and "boom text" in v["error"]
+    assert _listing(p.root) == before
+
+
+def test_dwg_roundtrip_no_output(tmp_path, monkeypatch):
+    p = _with_dwg(tmp_path)
+    _stub(tmp_path, monkeypatch, "pass\n")
+    before = _listing(p.root)
+    v = _roundtrip(p)
+    assert v["available"] is True and v["by_type_equal"] is None
+    assert v["error"] == "bộ chuyển không tạo ra tệp DXF"
+    assert _listing(p.root) == before
+
+
+def test_hstk_oda_may_be_directory(tmp_path, monkeypatch):
+    p = _with_dwg(tmp_path)
+    src = Path(p.root) / p.combined.dxf
+    _stub(tmp_path, monkeypatch, f"shutil.copy(r'{src}', out_dir / 'x.dxf')\n")
+    shim = Path(__import__("os").environ["HSTK_ODA"])
+    d = tmp_path / "odadir"
+    d.mkdir()
+    (d / "ODAFileConverter.exe").write_bytes(b"")  # not runnable: dir form must be resolved, then fail as error
+    monkeypatch.setenv("HSTK_ODA", str(d))
+    monkeypatch.setattr(combined_mod, "DEFAULT_ODA", str(tmp_path / "nope.exe"))
+    v = _roundtrip(p)
+    assert v["available"] is True  # directory form was resolved to the exe
+    assert shim.exists()
+
+
+def test_combined_dxf_missing_or_corrupt(tmp_path):
+    p = make_fake_dossier(tmp_path / "a")
+    (Path(p.root) / p.combined.dxf).write_text("garbage", encoding="utf-8")
+    facts = extract_combined(p)
+    assert len(facts) == 1 and facts[0].kind == "combined_total"
+    assert facts[0].quality == "UNREADABLE" and facts[0].value["error"]
+    q = make_fake_dossier(tmp_path / "b")
+    (Path(q.root) / q.combined.dxf).unlink()
+    facts = extract_combined(q)
+    assert len(facts) == 1 and facts[0].quality == "UNREADABLE"
+
+
+def test_corrupt_pdfs_are_unreadable_facts(tmp_path):
+    p = make_fake_dossier(tmp_path / "a")
+    pdfs = sorted(Path(p.root).glob(p.sheet_pdf_glob))
+    pdfs[0].write_bytes(b"not a pdf")
+    facts = extract_pdf_pages(p)
+    bad = [f for f in _of(facts, "pdf_page") if f.quality == "UNREADABLE"]
+    assert len(bad) == 1 and bad[0].value["sheet"] == 1 and bad[0].value["error"]
+    q = make_fake_dossier(tmp_path / "b")
+    (Path(q.root) / q.combined.pdf).write_bytes(b"not a pdf")
+    f = _of(extract_pdf_pages(q), "combined_pdf")[0]
+    assert f.quality == "UNREADABLE"
+    assert f.value["pages"] == 0 and f.value["mismatch_pages"] == [] and f.value["error"]
+
+
+def _a4_pdf(path, rect=None):
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    if rect:
+        page.draw_rect(fitz.Rect(*rect), fill=(0, 0, 0))
+    doc.save(path)
+    doc.close()
+
+
+def test_pages_equal_same_size_different_content(tmp_path):
+    _a4_pdf(tmp_path / "a.pdf", (100, 100, 400, 400))
+    _a4_pdf(tmp_path / "b.pdf", (100, 100, 400, 400))
+    _a4_pdf(tmp_path / "c.pdf")
+    assert pages_equal(tmp_path / "a.pdf", 0, tmp_path / "b.pdf", 0)
+    assert not pages_equal(tmp_path / "a.pdf", 0, tmp_path / "c.pdf", 0)
+
+
+def test_combined_pdf_content_mismatch(tmp_path):
+    p = make_fake_dossier(tmp_path)
+    root = Path(p.root)
+    pdfs = sorted(root.glob(p.sheet_pdf_glob))
+    with fitz.open(root / p.combined.pdf) as comb, fitz.open() as one:
+        one.insert_pdf(comb, from_page=1, to_page=1)
+        one.save(tmp_path / "copy2.pdf")
+    shutil_copy = __import__("shutil").copy
+    shutil_copy(tmp_path / "copy2.pdf", pdfs[1])
+    assert _of(extract_pdf_pages(p), "combined_pdf")[0].value["mismatch_pages"] == []
+    with fitz.open(pdfs[1]) as d:
+        d[0].draw_rect(fitz.Rect(50, 50, 150, 150), fill=(0, 0, 0))
+        d.save(tmp_path / "drawn.pdf")
+    shutil_copy(tmp_path / "drawn.pdf", pdfs[1])
+    assert _of(extract_pdf_pages(p), "combined_pdf")[0].value["mismatch_pages"] == [2]

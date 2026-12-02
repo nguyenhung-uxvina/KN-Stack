@@ -25,9 +25,9 @@ def pages_equal(pdf_a: Path, page_a: int, pdf_b: Path, page_b: int, dpi: int = 6
     return (wa, ha) == (wb, hb) and sa == sb
 
 
-def _fact(kind: str, doc: str, sheet: int | None, key: str, value: dict) -> Fact:
+def _fact(kind: str, doc: str, sheet: int | None, key: str, value: dict, quality: str = "CLEAN") -> Fact:
     return Fact(fact_id=f"{kind}:{doc}:{key}", kind=kind, locator=Locator(document=doc, sheet=sheet),
-                value=value, extractor=EXTRACTOR)
+                value=value, extractor=EXTRACTOR, quality=quality)
 
 
 def extract_pdf_pages(profile) -> list[Fact]:
@@ -39,11 +39,15 @@ def extract_pdf_pages(profile) -> list[Fact]:
             continue
         path = root / sf.pdf
         sheet_pdfs.append((n, path))
-        with fitz.open(path) as doc:
-            rect = doc[0].rect
-            facts.append(_fact("pdf_page", sf.pdf, n, str(n), {
-                "sheet": n, "width_mm": round(rect.width * _PT_TO_MM),
-                "height_mm": round(rect.height * _PT_TO_MM), "pages": doc.page_count}))
+        try:
+            with fitz.open(path) as doc:
+                rect = doc[0].rect
+                facts.append(_fact("pdf_page", sf.pdf, n, str(n), {
+                    "sheet": n, "width_mm": round(rect.width * _PT_TO_MM),
+                    "height_mm": round(rect.height * _PT_TO_MM), "pages": doc.page_count}))
+        except Exception as e:  # unreadable PDF: report, never raise
+            facts.append(_fact("pdf_page", sf.pdf, n, str(n),
+                               {"sheet": n, "error": str(e) or type(e).__name__}, quality="UNREADABLE"))
     comb = profile.combined
     if comb is None:
         return facts
@@ -53,10 +57,16 @@ def extract_pdf_pages(profile) -> list[Fact]:
                            {"pages": 0, "mismatch_pages": [], "missing": True}))
         return facts
     sheet_pdfs.sort(key=lambda t: t[0])
-    with fitz.open(cpath) as doc:
-        pages = doc.page_count
-    mismatch = [k for k in range(1, min(pages, len(sheet_pdfs)) + 1)
-                if not pages_equal(cpath, k - 1, sheet_pdfs[k - 1][1], 0)]
+    try:
+        with fitz.open(cpath) as doc:
+            pages = doc.page_count
+        mismatch = [k for k in range(1, min(pages, len(sheet_pdfs)) + 1)
+                    if not pages_equal(cpath, k - 1, sheet_pdfs[k - 1][1], 0)]
+    except Exception as e:  # unreadable combined (or sheet) PDF: report, never raise
+        facts.append(_fact("combined_pdf", comb.pdf, None, "combined_pdf",
+                           {"pages": 0, "mismatch_pages": [], "error": str(e) or type(e).__name__},
+                           quality="UNREADABLE"))
+        return facts
     facts.append(_fact("combined_pdf", comb.pdf, None, "combined_pdf",
                        {"pages": pages, "mismatch_pages": mismatch}))
     return facts
