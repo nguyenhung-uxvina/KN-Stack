@@ -327,6 +327,28 @@ def draft_profile(dossier_root: Path) -> DossierProfile:
     )
 
 
+def undeclared_word_files(profile: DossierProfile) -> list[str]:
+    """Relative paths ('/' separators, sorted) of the *.docx files under the dossier root that no `documents`
+    entry declares: they are not checked. Skips the _hstk folder and Word's «~$» lock files. Never raises."""
+    root = Path(profile.root)
+    declared = {d.docx.replace(chr(92), "/").lower() for d in profile.documents}
+    found = []
+    try:
+        for p in sorted(root.rglob("*")):
+            try:
+                rel = p.relative_to(root)
+                if (not p.is_file() or p.suffix.lower() != ".docx" or p.name.startswith("~$")
+                        or PROFILE_DIR in rel.parts[:-1]):
+                    continue
+            except (OSError, ValueError):
+                continue
+            if rel.as_posix().lower() not in declared:
+                found.append(rel.as_posix())
+    except OSError:
+        pass
+    return found
+
+
 def profile_problems(profile: DossierProfile) -> list[str]:
     problems: list[str] = []
     if not profile.product_name.strip():

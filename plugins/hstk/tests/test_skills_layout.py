@@ -64,3 +64,9 @@ def test_luat_skill_content():
                    "cách hiểu của người dựng luật", "nguyên văn"):
         assert needle in text, needle
     assert "Không bao giờ đánh dấu `VERIFIED` bằng tay" in text
+
+
+def test_init_skill_asks_for_documents_symbol_and_industry_code():
+    init = (SKILLS / "hstk-init" / "SKILL.md").read_text(encoding="utf-8")
+    for needle in ("`documents`", "`product_symbol`", "`industry_code`", "Tệp Word chưa khai trong bản khai"):
+        assert needle in init, needle

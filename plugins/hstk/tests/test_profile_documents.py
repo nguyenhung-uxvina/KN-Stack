@@ -2,6 +2,7 @@ import json
 import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
 import docx
 import pymupdf as fitz
@@ -201,3 +202,63 @@ def test_same_docx_twice_rejected_case_insensitive(tmp_path):
     with pytest.raises(ValidationError) as err:
         _with_docs(profile, docs)
     assert "documents" in str(err.value) and "docx" in str(err.value)
+
+
+# ---- B2: Word files nobody declared are listed, never silently ignored ---------------------------
+
+def _undeclared_dossier(tmp_path):
+    import docx
+
+    from fake_dossier import make_fake_dossier
+
+    profile = make_fake_dossier(tmp_path / "d", with_docs=True)
+    root = Path(profile.root)
+    for rel in ("tai_lieu/chua_khai.docx", "phu/loai.DOCX", "_hstk/nhap.docx", "tai_lieu/~$dkkt.docx"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        docx.Document().save(root / rel)
+    (root / "tai_lieu" / "ghi_chu.txt").write_text("x", encoding="utf-8")
+    return profile
+
+
+def test_undeclared_word_files_lists_only_undeclared_docx(tmp_path):
+    from hstk.profile import undeclared_word_files
+
+    profile = _undeclared_dossier(tmp_path)
+    assert undeclared_word_files(profile) == ["phu/loai.DOCX", "tai_lieu/chua_khai.docx"]
+    assert undeclared_word_files(make_dossier_without_docs(tmp_path / "e")) == []
+
+
+def make_dossier_without_docs(root):
+    from fake_dossier import make_fake_dossier
+
+    return make_fake_dossier(root)
+
+
+def test_init_prints_undeclared_word_files(tmp_path, capsys):
+    from hstk.cli import main
+
+    profile = _undeclared_dossier(tmp_path)
+    (Path(profile.root) / "_hstk" / "ho_so.json").unlink()
+    assert main(["init", profile.root]) == 0
+    out = capsys.readouterr().out
+    assert "Tệp Word chưa khai trong bản khai (không được kiểm)" in out
+    assert "- tai_lieu/chua_khai.docx" in out and "- phu/loai.DOCX" in out
+    assert "nhap.docx" not in out and "~$" not in out
+
+
+def test_audit_report_lists_undeclared_word_files_and_unread_parts(tmp_path, monkeypatch):
+    from audit_helpers import approved_pack_dir
+    from hstk.cli import main
+    from hstk.profile import save_profile
+
+    profile = _undeclared_dossier(tmp_path)
+    save_profile(profile)
+    monkeypatch.setenv("HSTK_PACK_DIR", str(approved_pack_dir(tmp_path)))
+    assert main(["audit", profile.root, "--run-id", "u"]) == 0
+    text = (Path(profile.root) / "_hstk" / "bao_cao" / "AUDIT_u.md").read_text(encoding="utf-8")
+    section = text[text.index("## Tệp Word chưa khai trong bản khai (không được kiểm)"):]
+    section = section[: section.find(chr(10) + "## ", 5)]
+    assert "- tai_lieu/chua_khai.docx" in section and "- phu/loai.DOCX" in section
+    assert "footnote" in section and "endnote" in section and "comment" in section and "SmartArt" in section
+    assert text.count("SmartArt") == 1  # said once
+    assert str(tmp_path) not in text

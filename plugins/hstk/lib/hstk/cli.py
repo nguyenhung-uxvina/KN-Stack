@@ -10,7 +10,7 @@ from pathlib import Path
 
 from hstk.humancheck import CHECK_FILE, load_checks, record_check
 from hstk.profile import (PROFILE_DIR, PROFILE_FILE, DossierProfile, draft_profile,
-                          load_profile, profile_problems, save_profile)
+                          load_profile, profile_problems, save_profile, undeclared_word_files)
 from hstk.report import counts, status_lines, validate_run_id, write_run
 from hstk.waivers import WAIVER_FILE, add_waiver, apply_waivers, load_waivers
 
@@ -155,6 +155,11 @@ def _cmd_init(args) -> int:
     print("Các trường còn trống hoặc chưa xác nhận:" if problems else "Bản khai đã đủ.")
     for line in problems:
         print(f"- {line}")
+    word = undeclared_word_files(profile)
+    if word:
+        print("Tệp Word chưa khai trong bản khai (không được kiểm); khai chúng trong `documents` nếu cần kiểm:")
+        for rel in word:
+            print(f"- {rel}")
     return 0
 
 

@@ -315,3 +315,33 @@ def test_requires_profile_typo_is_not_silently_skipped():
         res = run_audit(p, [], [_pack(clause)])
         assert len(res.findings) == 1 and res.findings[0].state == SafeState.NEEDS_RULE_REVIEW
         assert path in res.findings[0].message
+
+
+# ---- B1: clauses skipped by requires_profile are recorded, not silently dropped -------------------
+
+def test_not_applicable_clauses_are_recorded_with_the_empty_profile_path():
+    @rule("r.test", "1")
+    def r(ctx, clause):
+        return [Violation("x")]
+
+    c1 = _with_params(_clause("C1"), requires_profile="combined.dwg")
+    c2 = _with_params(_clause("C2"), requires_profile="retired_terms")
+    c3 = _clause("C3")
+    res = run_audit(_profile(), [], [_pack(c1, c2, c3)])
+    assert [(c.clause_id, path) for c, path in res.not_applicable] == [("C1", "combined"), ("C2", "retired_terms")]
+    assert res.clauses_run == 1 and res.machine_clauses == 3 and res.clauses_checked == 1
+    p = _profile()
+    p.combined = _comb(dwg=None)
+    res = run_audit(p, [], [_pack(c1)])
+    assert [(c.clause_id, path) for c, path in res.not_applicable] == [("C1", "combined.dwg")]
+
+
+def test_checked_counts_only_clauses_that_produced_a_result():
+    from hstk.engine import NeedEvidence
+
+    @rule("r.ev", "1")
+    def r(ctx, clause):
+        raise NeedEvidence("thiếu")
+
+    res = run_audit(_profile(), [], [_pack(_clause("C1", rule_id="r.ev"), _clause("C2", requires=["khong_co"]))])
+    assert res.machine_clauses == 2 and res.clauses_checked == 0 and res.not_applicable == []

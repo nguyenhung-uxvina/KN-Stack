@@ -243,13 +243,20 @@ def test_components_mark_a_th_replaces_hs(tmp_path):
     assert [f for f in found if "COMPONENTS" in f.clause_id] == []
 
 
-def test_components_unreadable_dk_counts_missing(tmp_path):
+def test_components_unreadable_dk_is_reported_as_declared_but_unreadable(tmp_path):
     def corrupt(profile):
         (Path(profile.root) / BODY_DK).write_bytes(b"day khong phai tep docx")
 
     _, found = _run(tmp_path, corrupt)
     comp = [f for f in found if f.clause_id == K1C]
-    assert len(comp) == 1 and "điều kiện kỹ thuật" in comp[0].message
+    assert len(comp) == 1 and "Có khai điều kiện kỹ thuật nhưng không đọc được" in comp[0].message
+    assert "Thiếu" not in comp[0].message
+
+
+def test_components_declared_but_missing_file_is_still_missing(tmp_path):
+    _, found = _run(tmp_path, lambda p: (Path(p.root) / BODY_DK).unlink())
+    comp = [f for f in found if f.clause_id == K1C]
+    assert len(comp) == 1 and comp[0].message.startswith("Thiếu điều kiện kỹ thuật")
 
 
 def test_components_without_sheets_reports_drawings(tmp_path):
@@ -417,13 +424,99 @@ def test_text_doc_symbol_tt_on_cover_ignored_by_no_groups(tmp_path):
     assert found == []
 
 
-def test_text_doc_symbol_unreadable_skipped(tmp_path):
+def test_text_doc_symbol_unreadable_is_a_violation_not_a_silent_pass(tmp_path):
     def corrupt(profile):
         (Path(profile.root) / BODY_TH).write_bytes(b"day khong phai tep docx")
 
     res, found = _run(tmp_path, corrupt)
-    assert not [f for f in found if f.clause_id.startswith("TT05:D17_K") and f.clause_id != "TT05:D17_K2_CODE_STRUCTURE"]
+    sym = [f for f in found if f.clause_id.startswith("TT05:D17_K") and f.clause_id != "TT05:D17_K2_CODE_STRUCTURE"]
+    # the cover of type BV is the only document the K4 clause judges: the unreadable TH body is not its business
+    assert sorted(f.clause_id.removeprefix("TT05:") for f in sym) == ["D17_K2DD_TEXT_DOC_NO_GROUPS", "D17_K3_DOC_SUFFIX"]
+    assert all(BODY_TH in f.message and "không đọc được nên không kiểm được ký hiệu" in f.message for f in sym)
     assert [f for f in res.findings if f.clause_id == "NOI_BO_WX:DOC_READABLE"]
+
+
+def test_text_doc_symbol_unreadable_bv_cover_fails_k4_k3_and_k2dd(tmp_path):
+    def corrupt(profile):
+        (Path(profile.root) / COVER_BV).write_bytes(b"day khong phai tep docx")
+
+    _, found = _run(tmp_path, corrupt)
+    assert _ids(found) == ["D17_K2DD_TEXT_DOC_NO_GROUPS", "D17_K3_DOC_SUFFIX", "D17_K4_DRAWING_SET_SYMBOL"]
+
+
+def test_text_doc_symbol_unreadable_tt_document_is_out_of_scope(tmp_path):
+    def add_bad_tt(profile):
+        (Path(profile.root) / "tai_lieu" / "tt.docx").write_bytes(b"day khong phai tep docx")
+        profile.documents = [*profile.documents, DocumentEntry(doc_type="TT", role="body", docx="tai_lieu/tt.docx")]
+
+    _, found = _run(tmp_path, add_bad_tt)
+    assert found == []
+
+
+def test_text_doc_symbol_pure_flags_not_clean_in_scope_documents():
+    from hstk.contracts import Fact, Locator
+
+    def doc(name, doc_type, role, quality):
+        return Fact(fact_id=f"doc_file:{name}:x", kind="doc_file", locator=Locator(document=name),
+                    value={"docx": name, "doc_type": doc_type, "role": role, "exists": True}, extractor="t@0",
+                    quality=quality)
+
+    from hstk.contracts import Clause
+
+    def clause(check, types=None):
+        params = {"check": check, **({"doc_types": types} if types else {})}
+        return Clause.model_validate({
+            "clause_id": "TT05:X", "issuing_authority": "a", "standard_code": "b", "edition": "1",
+            "effective_date": "2026-01-01", "scope": "s", "check_kind": "MACHINE", "rule_id": "TEXT_DOC_SYMBOL",
+            "severity": "BLOCKER", "params": params, "source_quote": "q", "source_verified": "v",
+            "applies_to_marks": ["T"], "source_ref": "Điều 17"})
+
+    files = [doc("a.docx", "ĐK", "body", "UNREADABLE"), doc("b.docx", "BV", "cover", "UNREADABLE"),
+             doc("c.docx", "TT", "body", "UNREADABLE")]
+    assert [v.message.split(":")[0] for v in tt05.text_doc_symbol_violations(clause("suffix"), files, [], [])] ==         ["a.docx", "b.docx"]
+    assert [v.message.split(":")[0] for v in tt05.text_doc_symbol_violations(clause("no_groups", ["BV"]), files, [], [])] ==         ["b.docx"]
+    assert [v.message.split(":")[0] for v in
+            tt05.text_doc_symbol_violations(clause("no_groups", ["ĐK", "TM"]), files, [], [])] == ["a.docx", "b.docx"]
+
+
+def test_components_missing_pure_declared_but_unreadable():
+    req = [["sheets"], ["ĐK:body"], ["TM:body", "TH:body"]]
+    got = tt05.components_missing(req, {"sheets"}, {"ĐK:body", "TH:body"})
+    assert len(got) == 2
+    assert got[0].startswith("Có khai điều kiện kỹ thuật nhưng không đọc được") and "Thiếu" not in got[0]
+    assert "Có khai tài liệu gộp" in got[1] and "chấp nhận" in got[1]
+    assert tt05.components_missing(req, {"sheets"}, set())[0].startswith("Thiếu điều kiện kỹ thuật")
+
+
+# ---- B4: a readable cover must carry a symbol -----------------------------------------------------
+
+def test_cover_without_any_symbol_fails_k3(tmp_path):
+    def bare_cover(profile):
+        d = docx.Document()
+        d.add_paragraph("ĐẶC TÍNH KỸ THUẬT")
+        d.add_paragraph("PHÊ DUYỆT")
+        d.save(str(Path(profile.root) / COVER_DK))
+
+    _, found = _run(tmp_path, bare_cover)
+    k3 = [f for f in found if f.clause_id == "TT05:D17_K3_DOC_SUFFIX"]
+    assert len(k3) == 1 and COVER_DK in k3[0].message
+    assert "bìa không có ký hiệu dạng <mã ngành>.<ký hiệu sản phẩm> <ký hiệu tài liệu>" in k3[0].message
+    assert _ids(found) == ["D17_K3_DOC_SUFFIX"]
+
+
+def test_cover_with_only_a_tt_citation_has_no_symbol_of_its_own(tmp_path):
+    def tt_only(profile):
+        d = docx.Document()
+        d.add_paragraph("Xem 99.XX-00 TT.")
+        d.save(str(Path(profile.root) / COVER_DK))
+
+    _, found = _run(tmp_path, tt_only)
+    assert _ids(found) == ["D17_K3_DOC_SUFFIX"]
+
+
+def test_clean_covers_still_pass_k3(tmp_path):
+    _, found = _run(tmp_path)
+    assert found == []
 
 
 def test_text_doc_symbol_needs_symbol_declaration(tmp_path):

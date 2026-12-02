@@ -339,3 +339,17 @@ def test_waive_without_profile_is_an_error(tmp_path, capsys):
     (tmp_path / "d").mkdir()
     assert main(["waive", str(tmp_path / "d"), "abc", "--reason", "r"]) == 2
     assert "ho_so.json" in capsys.readouterr().out
+
+
+def test_cli_audit_report_lists_clauses_not_applicable_without_documents(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)  # no documents declared: the five document clauses cannot apply
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", "na"]) == 0
+    text = (root / "_hstk" / "bao_cao" / "AUDIT_na.md").read_text(encoding="utf-8")
+    section = text[text.index("## Điều khoản không áp dụng vì bản khai hồ sơ chưa khai"):]
+    section = section[: section.find(chr(10) + "## ", 5)]
+    for rule_id in ("DOC_READABLE", "DOC_CODE_IN_TREE", "DOC_RETIRED_TERM_ABSENT", "DOC_ABSENT_DOC_REF",
+                    "COVER_SYMBOL_MATCH_BODY"):
+        assert f"NOI_BO_WX:{rule_id} — chưa khai «documents»" in section
+    assert "không áp dụng vì bản khai chưa khai: " in capsys.readouterr().out

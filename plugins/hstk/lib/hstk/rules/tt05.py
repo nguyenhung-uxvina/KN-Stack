@@ -28,15 +28,22 @@ def _alt(token: str) -> str:
     return f"{NAMES.get(code, code)}" + ("" if code == "sheets" else f" [{code}{' bìa' if role == 'cover' else ''}]")
 
 
-def components_missing(required: list[list[str]], have: set[str]) -> list[str]:
-    """One problem per group of alternatives of which none is in have (tokens «sheets» and «<doc_type>:<role>»)."""
+def components_missing(required: list[list[str]], have: set[str], unreadable: set[str] | None = None) -> list[str]:
+    """One problem per group of alternatives of which none is in have (tokens «sheets» and «<doc_type>:<role>»).
+    A group none of whose tokens is in have but one of which is in unreadable (declared, present, but not
+    readable) is reported as declared-but-unreadable, not as missing."""
     out = []
     for group in required:
         if any(t in have for t in group):
             continue
         first = NAMES.get(group[0].partition(":")[0], group[0])
         tail = f" (chấp nhận: {'; '.join(_alt(t) for t in group)})" if len(group) > 1 else ""
-        out.append(f"Thiếu {first}{tail}")
+        bad = [t for t in group if t in (unreadable or set())]
+        if bad:
+            out.append(f"Có khai {NAMES.get(bad[0].partition(':')[0], bad[0])} nhưng không đọc được "
+                       f"nên không kiểm được thành phần này{tail}")
+        else:
+            out.append(f"Thiếu {first}{tail}")
     return out
 
 
@@ -150,8 +157,10 @@ def dossier_components(ctx: RuleContext, clause: Clause):
     docs = [f for f in ctx.facts("doc_file") if f.quality == "CLEAN" and f.value.get("exists")]
     sheets = [f for f in sheet_facts(ctx, "sheet_file") if f.value.get("dxf")]
     have = {f"{f.value['doc_type']}:{f.value['role']}" for f in docs} | ({"sheets"} if sheets else set())
-    attach = docs or sheets[:1] or sheet_facts(ctx, "sheet_file")[:1]
-    for problem in components_missing(clause.params["required"], have):
+    broken = [f for f in ctx.facts("doc_file") if f.quality != "CLEAN" and f.value.get("exists")]
+    unreadable = {f"{f.value['doc_type']}:{f.value['role']}" for f in broken}
+    attach = docs or broken or sheets[:1] or sheet_facts(ctx, "sheet_file")[:1]
+    for problem in components_missing(clause.params["required"], have, unreadable):
         yield Violation(f"{problem} theo {_basis(clause)}.", list(attach))
 
 
@@ -224,24 +233,42 @@ def _suffix(symbols: list[Fact], area: dict[tuple[str, int], str], clause: Claus
                                               check="suffix", expected_suffix=expected):
                 where_ = f"{doc}, đoạn {s.locator.paragraph}{_AREAS.get(container, '')}"
                 yield Violation(f"{where_}: {p} (theo {_basis(clause)}).", [s])
+        if role == "cover" and not symbols:
+            yield Violation(f"{doc}: bìa không có ký hiệu dạng <mã ngành>.<ký hiệu sản phẩm> <ký hiệu tài liệu> "
+                            f"(theo {_basis(clause)}).", [f])
         if role == "body" and kind in BODY_TYPES and not any(s.value["doc_suffix"] == kind for s in symbols):
             yield Violation(f"{doc}: thân tài liệu không ghi ký hiệu của chính nó (loại «{kind}») "
                             f"(theo {_basis(clause)}).", [f])
 
 
+def _in_scope(clause: Clause, f: Fact) -> bool:
+    """Whether a declared document can hold a symbol this clause judges: «suffix» every document but TT;
+    «no_groups» the cover of a listed type, and (when the clause also judges citations) every document but TT."""
+    if f.value["doc_type"] == "TT":
+        return False
+    if clause.params["check"] == "suffix":
+        return True
+    types = set(clause.params["doc_types"])
+    return (f.value["role"] == "cover" and f.value["doc_type"] in types) or bool(types - CITABLE_WITH_GROUPS)
+
+
 def text_doc_symbol_violations(clause: Clause, files: list[Fact], symbols: list[Fact],
                                paras: list[Fact]) -> list[Violation]:
-    """Violations of one TEXT_DOC_SYMBOL clause over the doc_file, doc_symbol and doc_para facts given.
-    Pure: the rule wrapper and the seeding tool both call it."""
-    by_doc = {f.value["docx"]: f for f in files
-              if f.quality == "CLEAN" and f.value["doc_type"] != "TT"}  # unreadable: DOC_READABLE reports; TT: out of scope
+    """Violations of one TEXT_DOC_SYMBOL clause over the doc_file, doc_symbol and doc_para facts given
+    (all declared documents, readable or not). A declared in-scope document that is not CLEAN is a violation:
+    its symbols were not read, so the clause cannot pass for it. Pure: the rule wrapper and the seeding tool
+    both call it."""
     check = clause.params["check"]
+    if check not in ("no_groups", "suffix"):
+        raise ValueError(f"Kiểm tra ký hiệu tài liệu không hợp lệ: {check!r}")
+    by_doc = {f.value["docx"]: f for f in files
+              if f.quality == "CLEAN" and f.value["doc_type"] != "TT"}  # TT: out of scope
+    out = [Violation(f"{f.value['docx']}: không đọc được nên không kiểm được ký hiệu (theo {_basis(clause)}).", [f])
+           for f in sorted(files, key=lambda f: f.value["docx"]) if f.quality != "CLEAN" and _in_scope(clause, f)]
     if check == "no_groups":
-        return list(_no_groups(symbols, clause, by_doc))
-    if check == "suffix":
-        area = {(p.locator.document, p.locator.paragraph): p.value["container"] for p in paras}
-        return list(_suffix(symbols, area, clause, by_doc))
-    raise ValueError(f"Kiểm tra ký hiệu tài liệu không hợp lệ: {check!r}")
+        return out + list(_no_groups(symbols, clause, by_doc))
+    area = {(p.locator.document, p.locator.paragraph): p.value["container"] for p in paras}
+    return out + list(_suffix(symbols, area, clause, by_doc))
 
 
 @rule("TEXT_DOC_SYMBOL", V)
