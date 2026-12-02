@@ -9,10 +9,11 @@ from hstk.contracts import ApprovalStatus
 from hstk.engine import AuditResult, run_audit
 from hstk.extract import extract_all
 from hstk.profile import DossierProfile
-from hstk.rulepack import load_active, load_packs
+from hstk.rulepack import load_packs
 from fake_dossier import make_fake_dossier
 
 REPO_PACKS = Path(__file__).resolve().parents[1] / "rulepacks"  # never HSTK_PACK_DIR
+PACK_NAMES = ["NOI_BO_WX.json"]  # what the profile's active_packs lists
 
 
 def audit_fake(tmp_path: Path, approve_all: bool = True,
@@ -22,7 +23,7 @@ def audit_fake(tmp_path: Path, approve_all: bool = True,
         mutate(profile)
     facts = extract_all(profile)
     pack_dir = REPO_PACKS
-    packs = load_packs(pack_dir, load_active(pack_dir))
+    packs = load_packs(pack_dir, PACK_NAMES)
     if approve_all:  # in memory only; the repo file stays PENDING
         for p in packs:
             for c in p.clauses:
@@ -38,8 +39,6 @@ def approved_pack_dir(tmp_path: Path) -> Path:
     dest = Path(tmp_path) / "packs_approved"
     shutil.copytree(REPO_PACKS, dest)
     for f in dest.glob("*.json"):
-        if f.name == "active.json":
-            continue
         data = json.loads(f.read_text(encoding="utf-8"))
         for c in data["clauses"]:
             c["approval_status"] = "APPROVED"

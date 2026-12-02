@@ -37,7 +37,7 @@ $env:PYTHONPATH = (Join-Path $kn "plugins/hstk/lib") + $(if ($env:PYTHONPATH) { 
    - **Dấu hồ sơ** (`mark`): T, A hoặc B.
    - **Thông tư áp dụng** (`regulation`): `TT05_2026` hoặc `TT81_2023`. Quy tắc chuyển tiếp (Thông tư 05/2026/TT-BQP, Điều 62, 63): Thông tư 05 có hiệu lực từ 14/01/2026 và thay Thông tư 81; chỉ chọn `TT81_2023` khi bộ tài liệu đã xây dựng đến bước lập hồ sơ gửi thẩm định, phê duyệt trước ngày 14/01/2026 (khoản 2 Điều 63); mọi trường hợp khác chọn `TT05_2026`. CEO là người quyết.
    - **Độ mật** (`classified_ok`): hỏi CEO «Độ mật của hồ sơ này có cho phép chạy công cụ không?». Chỉ đặt `true` khi chính CEO trả lời có. Không bao giờ tự đặt `classified_ok` thành `true`.
-   - **Gói luật bật** (`active_packs`): đưa danh sách gói có trong thư mục `plugins/hstk/rulepacks` làm phương án.
+   - **Gói luật bật** (`active_packs`): đưa danh sách các tệp `*.json` có trong thư mục gói làm phương án (thư mục gói là `HSTK_PACK_DIR` nếu đã đặt, nếu không là `plugins/hstk/rulepacks`). Trường này là nguồn duy nhất cho gói đang bật.
    - Các trường còn trống khác (mẫu ký hiệu `code_regex`, khối khung in, mẫu tìm tệp, bảng kê, bộ gộp, tên gọi đã đổi…): đưa giá trị dò được hoặc ví dụ trong tệp tham chiếu làm phương án; không đoán.
 4. Ghi câu trả lời vào `_hstk/ho_so.json` (chỉ sửa các trường đã hỏi, giữ nguyên phần còn lại, UTF-8).
 5. Chạy lại `python -m hstk init "<thư mục hồ sơ>"` đến khi in «Bản khai đã đủ.» (danh sách vấn đề rỗng).

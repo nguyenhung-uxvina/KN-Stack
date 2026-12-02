@@ -45,3 +45,21 @@ def test_scopes_state_what_is_checked():
     assert "Chữ ngoài khoảng kiểm không được luật này kiểm." in t.source_quote
     assert "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm." in line.scope
     assert "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm." in line.source_quote
+
+
+def test_every_test_case_names_an_existing_test():
+    tests_dir = Path(__file__).resolve().parent
+    defined = set()
+    for p in tests_dir.glob("test_*.py"):
+        defined |= set(re.findall(r"^def (test_\w+)\(", p.read_text(encoding="utf-8"), re.MULTILINE))
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    missing = [(c.clause_id, tc["name"]) for c in pack.clauses for tc in c.test_cases
+               if tc["name"].split("[", 1)[0] not in defined]
+    assert missing == []
+
+
+def test_active_json_is_gone():
+    import hstk.rulepack
+
+    assert not (PACK.parent / "active.json").exists()
+    assert not hasattr(hstk.rulepack, "load_active")

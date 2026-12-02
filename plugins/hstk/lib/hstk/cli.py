@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from datetime import datetime
@@ -62,6 +63,16 @@ def _read_packs(profile: DossierProfile):
     return packs
 
 
+def _read_tied_profile(root: Path) -> DossierProfile:
+    """The profile of root, refused when its stored root points at another folder."""
+    profile = _read_profile(root)
+    stored = Path(profile.root).resolve()
+    if os.path.normcase(str(stored)) != os.path.normcase(str(root)):
+        raise CliError(f"Thư mục hồ sơ đang chạy ({root}) khác giá trị root trong ho_so.json ({stored}). "
+                       "Sửa root trong ho_so.json hoặc chạy `python -m hstk init --force <thư mục>`.")
+    return profile
+
+
 def run(root: Path, run_id: str):
     """Full audit pipeline; writes only under <root>/_hstk/. Raises CliError for user-facing problems."""
     try:
@@ -69,11 +80,7 @@ def run(root: Path, run_id: str):
     except ValueError as exc:
         raise CliError(str(exc)) from None
     root = Path(root).resolve()
-    profile = _read_profile(root)
-    stored = Path(profile.root).resolve()
-    if os.path.normcase(str(stored)) != os.path.normcase(str(root)):
-        raise CliError(f"Thư mục hồ sơ đang chạy ({root}) khác giá trị root trong ho_so.json ({stored}). "
-                       "Sửa root trong ho_so.json hoặc chạy `python -m hstk init --force <thư mục>`.")
+    profile = _read_tied_profile(root)
     problems = profile_problems(profile)
     if problems:
         raise ProfileError(problems)
@@ -135,12 +142,38 @@ def _cmd_audit(args) -> int:
     return 0
 
 
+def _latest_finding_ids(root: Path) -> tuple[str | None, set[str]]:
+    """(name, finding ids) of the most recently written phat_hien/*.jsonl; (None, set()) if there is none."""
+    runs = sorted((p for p in (root / PROFILE_DIR / "phat_hien").glob("*.jsonl") if p.is_file()),
+                  key=lambda p: (p.stat().st_mtime, p.name))
+    if not runs:
+        return None, set()
+    ids: set[str] = set()
+    for line in runs[-1].read_text(encoding="utf-8").splitlines():
+        try:
+            ids.add(json.loads(line)["finding_id"])
+        except (ValueError, KeyError, TypeError):
+            continue
+    return runs[-1].name, ids
+
+
 def _cmd_waive(args) -> int:
     root = _root(args.root)
     if root is None:
         return 2
     if not args.finding_id.strip() or not args.reason.strip():
         raise CliError("Cần có mã phát hiện và lý do (--reason) không để trống.")
+    _read_tied_profile(root)
+    fid = args.finding_id.strip()
+    try:
+        latest, known = _latest_finding_ids(root)
+    except OSError:
+        latest, known = None, set()
+    if latest is None:
+        print(f"Cảnh báo: chưa có kết quả rà soát nào trong {PROFILE_DIR}/phat_hien nên không đối chiếu được mã {fid}.")
+    elif fid not in known:
+        print(f"Cảnh báo: mã {fid} không có trong lần rà soát gần nhất ({latest}); "
+              "quyết định vẫn được ghi nhưng có thể không khớp phát hiện nào.")
     try:
         w = add_waiver(root, args.finding_id.strip(), args.reason.strip())
     except (ValueError, OSError) as exc:

@@ -280,3 +280,61 @@ def test_cli_unexpected_error_is_one_line_exit_2(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("HSTK_DEBUG", "1")
     with pytest.raises(KeyError):
         main(["audit", str(root), "--run-id", "y"])
+
+
+def _run_ids(root):
+    rows = [json.loads(x) for x in
+            (root / "_hstk" / "phat_hien" / "1.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [r["finding_id"] for r in rows if r["result"] == "FAIL"]
+
+
+def test_waive_warns_only_for_unknown_finding(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root, retired_term=2)
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", "1"]) == 0
+    fid = _run_ids(root)[0]
+    capsys.readouterr()
+    assert main(["waive", str(root), fid, "--reason", "r"]) == 0
+    assert "Cảnh báo" not in capsys.readouterr().out
+    assert main(["waive", str(root), "khongcoma", "--reason", "r"]) == 0
+    out = capsys.readouterr().out
+    assert "Cảnh báo" in out and "khongcoma" in out and "Đã ghi quyết định" in out
+
+
+def test_waive_uses_most_recent_run_only(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    d = root / "_hstk" / "phat_hien"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "old.jsonl").write_text(json.dumps({"finding_id": "abc", "result": "FAIL"}) + "\n", encoding="utf-8")
+    (d / "new.jsonl").write_text(json.dumps({"finding_id": "xyz", "result": "FAIL"}) + "\n", encoding="utf-8")
+    os.utime(d / "old.jsonl", (1_000_000, 1_000_000))
+    os.utime(d / "new.jsonl", (2_000_000, 2_000_000))
+    assert main(["waive", str(root), "xyz", "--reason", "r"]) == 0
+    assert "Cảnh báo" not in capsys.readouterr().out
+    assert main(["waive", str(root), "abc", "--reason", "r"]) == 0
+    assert "Cảnh báo" in capsys.readouterr().out
+
+
+def test_waive_without_any_run_warns(tmp_path, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    assert main(["waive", str(root), "abc", "--reason", "r"]) == 0
+    assert "Cảnh báo" in capsys.readouterr().out
+
+
+def test_waive_refuses_root_mismatch(tmp_path, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    copy = tmp_path / "copy"
+    shutil.copytree(root, copy)
+    assert main(["waive", str(copy), "abc", "--reason", "r"]) == 2
+    assert "root" in capsys.readouterr().out
+    assert not (copy / "_hstk" / "phat_hien" / "giu_nguyen.json").exists()
+
+
+def test_waive_without_profile_is_an_error(tmp_path, capsys):
+    (tmp_path / "d").mkdir()
+    assert main(["waive", str(tmp_path / "d"), "abc", "--reason", "r"]) == 2
+    assert "ho_so.json" in capsys.readouterr().out

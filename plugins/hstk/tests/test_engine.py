@@ -9,7 +9,7 @@ from hstk.contracts import (
 )
 from hstk.engine import Violation, rule, run_audit
 from hstk.profile import DossierProfile
-from hstk.rulepack import default_pack_dir, load_active, load_packs, runnable_clauses
+from hstk.rulepack import default_pack_dir, load_packs, runnable_clauses
 
 
 @pytest.fixture(autouse=True)
@@ -157,11 +157,9 @@ def test_deterministic_order():
     assert [f.clause_id for f in first.findings] == sorted(f.clause_id for f in first.findings)
 
 
-def test_load_packs_and_active(tmp_path, monkeypatch):
+def test_load_packs(tmp_path, monkeypatch):
     pack = _pack(_clause())
     (tmp_path / "P.json").write_text(pack.model_dump_json(), encoding="utf-8")
-    (tmp_path / "active.json").write_text(json.dumps({"active_packs": ["P.json"]}), encoding="utf-8")
-    assert load_active(tmp_path) == ["P.json"]
     assert load_packs(tmp_path, ["P.json"]) == [pack]
     with pytest.raises(FileNotFoundError, match="Q.json"):
         load_packs(tmp_path, ["Q.json"])
@@ -170,7 +168,8 @@ def test_load_packs_and_active(tmp_path, monkeypatch):
     assert default_pack_dir() == tmp_path
     monkeypatch.delenv("HSTK_PACK_DIR")
     assert default_pack_dir().name == "rulepacks"
-    assert load_active(default_pack_dir()) == ["NOI_BO_WX.json"]
+    assert (default_pack_dir() / "NOI_BO_WX.json").is_file()
+    assert not (default_pack_dir() / "active.json").exists()  # the profile's active_packs is the only source
 
 
 def test_generator_rule_raising_midway_is_isolated():

@@ -1,13 +1,10 @@
 """Load rule packs and select the clauses that may run."""
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
 from hstk.contracts import ApprovalStatus, Clause, RulePack
-
-ACTIVE_FILE = "active.json"
 
 
 def default_pack_dir() -> Path:
@@ -15,12 +12,6 @@ def default_pack_dir() -> Path:
     if env:
         return Path(env)
     return Path(__file__).resolve().parents[2] / "rulepacks"
-
-
-def load_active(pack_dir: Path) -> list[str]:
-    path = Path(pack_dir) / ACTIVE_FILE
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return list(data["active_packs"])
 
 
 def load_packs(pack_dir: Path, active: list[str]) -> list[RulePack]:

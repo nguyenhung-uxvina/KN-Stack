@@ -14,7 +14,7 @@ import hstk.rules  # noqa: F401 - registers the rules
 from hstk.engine import run_audit
 from hstk.extract import extract_all
 from hstk.profile import load_profile
-from hstk.rulepack import load_active, load_packs
+from hstk.rulepack import load_packs
 
 _TOOL = Path(__file__).resolve().parents[1] / "tools" / "seed_defects.py"
 _spec = importlib.util.spec_from_file_location("seed_defects", _TOOL)
@@ -43,7 +43,7 @@ def _sha(root: Path) -> dict[str, str]:
 def _fail_keys(root: Path, tmp_path: Path) -> Counter:
     profile = load_profile(root)
     pack_dir = approved_pack_dir(tmp_path)
-    packs = load_packs(pack_dir, load_active(pack_dir))
+    packs = load_packs(pack_dir, ["NOI_BO_WX.json"])
     res = run_audit(profile, extract_all(profile), packs)
     return Counter((f.clause_id, f.locators[0].sheet, f.locators[0].document)
                    for f in res.findings if f.result.value == "FAIL")
