@@ -7,6 +7,7 @@ from hstk.contracts import Fact, Locator
 from hstk.extract.bom import extract_bom
 from hstk.extract.combined import extract_combined
 from hstk.extract.dxf_sheet import extract_sheet, unreadable_frame
+from hstk.extract.docx_doc import extract_document, unreadable_file
 from hstk.extract.errors import describe
 from hstk.extract.inventory import discover_sheets, extract_inventory
 from hstk.extract.pdf import extract_pdf_pages
@@ -70,4 +71,9 @@ def extract_all(profile) -> list[Fact]:
         comb = profile.combined
         facts.append(_fault("combined_total", comb.dxf if comb else "", "combined_total",
                             {"error": describe(exc, root)}))
+    for entry in profile.documents:
+        try:
+            facts.extend(extract_document(profile, entry))
+        except Exception as exc:
+            facts.append(unreadable_file(profile, entry, exc))
     return sorted(facts, key=lambda f: f.fact_id)
