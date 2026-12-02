@@ -1,0 +1,166 @@
+"""Per-sheet DXF facts: frame, title block, texts, references, line styles, entity counts."""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import ezdxf
+from ezdxf import bbox
+
+from hstk.contracts import Fact, Locator
+
+EXTRACTOR = "dxf_sheet@0.1.0"
+_LINE_TYPES = {"LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELLIPSE"}
+_INT = re.compile(r"^\d+$")
+
+
+def _rel(profile, dxf_path: Path) -> str:
+    root = Path(profile.root).resolve()
+    try:
+        return Path(dxf_path).resolve().relative_to(root).as_posix()
+    except ValueError:
+        return Path(dxf_path).as_posix()
+
+
+def _fact(kind: str, doc: str, sheet: int, key: str, value: dict[str, Any], *,
+          handle: str | None = None, unit: str | None = None, quality: str = "CLEAN") -> Fact:
+    return Fact(
+        fact_id=f"{kind}:{doc}:{key}",
+        kind=kind,
+        locator=Locator(document=doc, sheet=sheet, handle=handle),
+        value=value,
+        unit=unit,
+        extractor=EXTRACTOR,
+        quality=quality,
+    )
+
+
+def _find_frame(profile, msp):
+    """Return (extmin, extmax, paper, units_per_mm) of the first frame INSERT, or None."""
+    for ins in msp.query("INSERT"):
+        name = ins.dxf.name
+        if not name.startswith(profile.frame_block_prefix):
+            continue
+        box = bbox.extents([ins])
+        if not box.has_data:
+            continue
+        w = box.extmax.x - box.extmin.x
+        h = box.extmax.y - box.extmin.y
+        if w <= 0 or h <= 0:
+            continue
+        long_, short = max(w, h), min(w, h)
+        candidates = []
+        for paper, (pw, ph) in profile.paper_sizes.items():
+            scale = long_ / max(pw, ph)
+            if abs(short / min(pw, ph) - scale) <= 0.02 * scale:
+                candidates.append((paper, scale))
+        if not candidates:
+            continue
+        suffix = name[len(profile.frame_block_prefix):].strip().upper()
+        named = [c for c in candidates if suffix.endswith(c[0].upper())]
+        if named:
+            paper, scale = named[0]
+        else:  # no paper token in the block name: pick the scale closest to a whole number
+            paper, scale = min(candidates, key=lambda c: abs(c[1] - round(c[1])))
+        return box.extmin, box.extmax, paper, float(scale)
+    return None
+
+
+def _text_of(e) -> tuple[str, float, Any]:
+    if e.dxftype() == "MTEXT":
+        return e.plain_text(), float(e.dxf.char_height), e.dxf.insert
+    return e.dxf.text, float(e.dxf.height), e.dxf.insert
+
+
+def _in_title_block(profile, pt, extmin, extmax) -> bool:
+    w = extmax.x - extmin.x
+    h = extmax.y - extmin.y
+    reg = profile.title_block_region
+    if (pt.y - extmin.y) / h > reg["y_max"]:
+        return False
+    if w > h:  # landscape: the title block is only the right part
+        return (pt.x - extmin.x) / w >= reg["x_min_landscape"]
+    return True
+
+
+def _dash_mm(doc, linetype: str, ltscale: float, upm: float) -> float | None:
+    if linetype.upper() in ("CONTINUOUS", "BYLAYER", "BYBLOCK") or linetype not in doc.linetypes:
+        return None
+    dashes = [t.value for t in doc.linetypes.get(linetype).pattern_tags.tags if t.code == 49 and t.value > 0]
+    if not dashes:
+        return None
+    return max(dashes) * ltscale / upm
+
+
+def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
+    doc_id = _rel(profile, dxf_path)
+    try:
+        doc = ezdxf.readfile(str(dxf_path))
+    except Exception as e:  # unreadable file: report, never raise
+        return [_fact("frame", doc_id, sheet, "frame", {"error": str(e)}, quality="UNREADABLE")]
+    msp = doc.modelspace()
+    frame = _find_frame(profile, msp)
+    if frame is None:
+        return [_fact("frame", doc_id, sheet, "frame", {}, quality="MISSING_FRAME")]
+    extmin, extmax, paper, upm = frame
+    facts = [_fact("frame", doc_id, sheet, "frame", {
+        "paper": paper, "landscape": bool((extmax.x - extmin.x) > (extmax.y - extmin.y)),
+        "units_per_mm": upm})]
+
+    code_re = re.compile(profile.code_regex)
+    ref_re = re.compile(profile.sheet_ref_regex, re.IGNORECASE)
+    tb_texts = []  # (plain, height_mm, point, dxftype)
+    for e in msp.query("MTEXT TEXT"):
+        plain, height, pt = _text_of(e)
+        inside = _in_title_block(profile, pt, extmin, extmax)
+        h = e.dxf.handle
+        facts.append(_fact("text", doc_id, sheet, h,
+                           {"text": plain, "height_mm": height / upm, "in_title_block": inside},
+                           handle=h, unit="mm"))
+        if inside:
+            tb_texts.append((plain, height / upm, pt, e.dxftype()))
+            continue
+        for k, m in enumerate(code_re.finditer(plain)):
+            facts.append(_fact("code_ref", doc_id, sheet, h if k == 0 else f"{h}#{k}",
+                               {"code": m.group(0)}, handle=h))
+        for k, m in enumerate(ref_re.finditer(plain)):
+            facts.append(_fact("sheet_ref", doc_id, sheet, h if k == 0 else f"{h}#{k}",
+                               {"sheet": int(m.group(1))}, handle=h))
+
+    code = None
+    for plain, _, _, _ in sorted(tb_texts, key=lambda t: (t[2].y, t[2].x)):
+        m = code_re.search(plain)
+        if m:
+            code = m.group(0)
+            break
+    name, name_h = "", 0.0
+    if tb_texts:
+        top = max(tb_texts, key=lambda t: t[1])
+        name, name_h = " ".join(top[0].split()), top[1]
+    ints = sorted((t for t in tb_texts if _INT.match(t[0].strip())), key=lambda t: t[2].x)[-2:]
+    sheet_no = sheet_total = None
+    if len(ints) == 2:
+        sheet_no, sheet_total = int(ints[0][0]), int(ints[1][0])
+    facts.append(_fact("title_block", doc_id, sheet, "title_block", {
+        "code": code, "name": name, "sheet_no": sheet_no, "sheet_total": sheet_total,
+        "name_height_mm": name_h}, unit="mm"))
+
+    by_layer: dict[str, Counter] = {}
+    counts: Counter[str] = Counter()
+    for e in msp:
+        counts[e.dxftype()] += 1
+        if e.dxftype() in _LINE_TYPES:
+            lt = e.dxf.linetype
+            if lt.upper() == "BYLAYER":
+                lt = doc.layers.get(e.dxf.layer).dxf.linetype if e.dxf.layer in doc.layers else "CONTINUOUS"
+            by_layer.setdefault(e.dxf.layer, Counter())[(lt, float(e.dxf.ltscale))] += 1
+    for layer in sorted(by_layer):
+        (lt, scale), _ = min(by_layer[layer].items(), key=lambda kv: (-kv[1], kv[0]))
+        facts.append(_fact("line_style", doc_id, sheet, layer, {
+            "layer": layer, "linetype": lt, "dash_mm": _dash_mm(doc, lt, scale, upm),
+            "count": sum(by_layer[layer].values())}))
+    facts.append(_fact("entity_count", doc_id, sheet, "entity_count",
+                       {"total": sum(counts.values()), "by_type": dict(sorted(counts.items()))}))
+    return facts
