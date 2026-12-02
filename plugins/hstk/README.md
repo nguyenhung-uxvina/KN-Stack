@@ -8,7 +8,7 @@ Bản thiết kế và kế hoạch triển khai được lưu cùng hồ sơ, k
 
 Plugin nằm ở `plugins/hstk`. Trên nhánh này, `setup.sh` của nhánh chính chưa hỗ trợ plugin, nên dùng plugin bằng cách đặt `PYTHONPATH` tới `plugins/hstk/lib` (lệnh ở mục «Ba lệnh»). Ba skill `hstk-init`, `hstk-audit` và `hstk-luat` sẽ có sẵn khi nhánh được gộp vào một nền có `setup.sh` nối `plugins/*/skills`; cho tới lúc đó đọc chúng tại `plugins/hstk/skills`. Giải thích bản khuôn: `skills/hstk-shared/references/khuon-ho-so.md`.
 
-Cần Python 3.12 (đã chạy thử) với `ezdxf`, `pymupdf`, `pydantic`.
+Cần Python 3.12 (đã chạy thử) với `ezdxf`, `pymupdf`, `pydantic`. Công cụ cấy lỗi (`tools/seed_defects.py`) cần thêm `lxml` chỉ cho hai loại lỗi Word (`doc_retired_term`, `cover_symbol`); chín loại còn lại chạy không cần. Bộ kiểm thử cần thêm `python-docx` và `pytest`.
 
 ## Ba lệnh
 

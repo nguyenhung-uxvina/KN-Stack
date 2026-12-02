@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 import ezdxf  # noqa: E402
 import pymupdf as fitz  # noqa: E402
-from lxml import etree as lxml_etree  # noqa: E402
 
 from hstk.extract.docx_doc import extract_document, read_paragraphs, symbol_pattern  # noqa: E402
 from hstk.extract.tree import extract_tree  # noqa: E402
@@ -239,11 +238,20 @@ def _reference_unmarked(profile, item):
 
 _XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 _NO_FINDING = "lỗi cấy không tạo phát hiện nào"
-_PARSER = lxml_etree.XMLParser(resolve_entities=False, no_network=True)
+
+
+def _lxml():
+    """lxml, imported on first use: only the Word defect types need it (it keeps namespace prefixes on write)."""
+    try:
+        from lxml import etree
+    except ImportError as exc:
+        raise ValueError("loại lỗi Word cần thư viện lxml: cài bằng «pip install lxml»") from exc
+    return etree
 
 
 def _lxml_parse(data: bytes):
-    return lxml_etree.fromstring(data, _PARSER)
+    etree = _lxml()
+    return etree.fromstring(data, etree.XMLParser(resolve_entities=False, no_network=True))
 
 
 def _declared(profile: DossierProfile, doc_type: str, role: str):
@@ -272,7 +280,7 @@ def _raw(ref) -> str:
 def _rewrite_member(path: Path, member: str, root) -> None:
     """Write path again with one member replaced; every other member keeps its order, name and compression."""
     tree = root.getroottree()
-    data = lxml_etree.tostring(tree, xml_declaration=True, encoding="UTF-8", standalone=tree.docinfo.standalone)
+    data = _lxml().tostring(tree, xml_declaration=True, encoding="UTF-8", standalone=tree.docinfo.standalone)
     tmp = path.with_name(path.name + ".tmp")
     try:
         with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w") as zout:
@@ -295,6 +303,7 @@ def _of_kind(facts: list, kind: str) -> list:
 
 
 def _doc_retired_term(profile, item):
+    _lxml()
     entry, path = _declared(profile, item["doc_type"], item["role"])
     term, n = item["term"], item["paragraph"]
     if nfc(str(term)) not in {nfc(t) for t in profile.retired_terms}:
@@ -312,8 +321,13 @@ def _doc_retired_term(profile, item):
     new_terms = Counter(retired_terms_in(_raw(ref), profile.retired_terms)) - Counter(before)
     if not new_terms:
         raise ValueError(f"{_NO_FINDING} (đoạn {n} đã có sẵn «{term}»)")
+    owners = [c.clause_id for p in load_packs(default_pack_dir(), profile.active_packs) for c in p.clauses
+              if c.rule_id == "DOC_RETIRED_TERM_ABSENT" and profile.mark in c.applies_to_marks]
+    if not owners:
+        raise ValueError(f"{_NO_FINDING} (không gói nào đang bật có luật DOC_RETIRED_TERM_ABSENT)")
     _rewrite_member(path, ref.member, reader.roots[ref.member])
-    return [_exp("DOC_RETIRED_TERM_ABSENT", None, entry.docx) for _ in new_terms.elements()]
+    return [{"clause_id": cid, "sheet": None, "document": entry.docx}
+            for cid in owners for _ in new_terms.elements()]
 
 
 def _replace_span(ref, start: int, end: int, new: str) -> None:
@@ -359,6 +373,7 @@ def _doc_violations(profile: DossierProfile, packs: list, tree_known: set[str]) 
 
 
 def _cover_symbol(profile, item):
+    _lxml()
     old, new = item["old"], item["new"]
     entry, path = _declared(profile, item["doc_type"], "cover")
     pattern = symbol_pattern(profile)

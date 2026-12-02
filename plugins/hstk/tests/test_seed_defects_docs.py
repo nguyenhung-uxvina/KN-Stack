@@ -237,3 +237,62 @@ def test_seeded_member_keeps_namespace_prefixes(tmp_path):
     sd.seed(src, tmp_path / "dst", [COVER])
     xml = dict((n, d) for n, _, d in _members(tmp_path / "dst" / COVER_DK))["word/document.xml"]
     assert b"ns0:" not in xml and b"<w:document" in xml and b"mc:AlternateContent" in xml
+
+
+def _load_tool_without_lxml(monkeypatch):
+    monkeypatch.setitem(sys.modules, "lxml", None)  # None makes `import lxml` raise ImportError
+    monkeypatch.setitem(sys.modules, "lxml.etree", None)
+    spec = importlib.util.spec_from_file_location("seed_defects_nolxml", _TOOL)
+    mod = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "seed_defects_nolxml", mod)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_tool_imports_and_seeds_dxf_defect_without_lxml(tmp_path, monkeypatch):
+    tool = _load_tool_without_lxml(monkeypatch)
+    src = _src(tmp_path)
+    items = tool.seed(src, tmp_path / "dst", [{"type": "retired_term", "sheet": 2, "term": "GIA CU"}])
+    assert items and (tmp_path / "dst").is_dir()
+
+
+@pytest.mark.parametrize("spec", [COVER, {**RETIRED, "paragraph": 1}])
+def test_word_defect_without_lxml_names_the_package(tmp_path, monkeypatch, spec):
+    tool = _load_tool_without_lxml(monkeypatch)
+    src = _src(tmp_path)
+    with pytest.raises(ValueError, match="lxml"):
+        tool.seed(src, tmp_path / "dst", [spec])
+    assert not (tmp_path / "dst").exists()
+
+
+def _patch_ignorable(src: Path) -> None:
+    path = src / COVER_DK
+    members = _members(path)
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, ctype, data in members:
+            if name == "word/document.xml":
+                assert b'mc:Ignorable="w14 wp14"' in data
+                data = data.replace(b'mc:Ignorable="w14 wp14"', b'mc:Ignorable="w14"')
+            zf.writestr(zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0)), data, compress_type=ctype)
+
+
+def test_seeded_root_keeps_ignorable_declarations_and_xml_declaration(tmp_path):
+    src = _src(tmp_path, prepare=_patch_ignorable)
+    sd.seed(src, tmp_path / "dst", [COVER])
+    old = dict((n, d) for n, _, d in _members(src / COVER_DK))["word/document.xml"]
+    new = dict((n, d) for n, _, d in _members(tmp_path / "dst" / COVER_DK))["word/document.xml"]
+    head = new[:new.index(b">", new.index(b"<w:document"))]
+    for needle in (b'mc:Ignorable="w14"', b'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"',
+                   b'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"'):
+        assert needle in head
+    assert old[:old.index(b"?>")] == new[:new.index(b"?>")]  # same XML declaration, standalone flag included
+
+
+def test_doc_retired_term_expectation_needs_its_pack_active(tmp_path):
+    src = _src(tmp_path, prepare=None)
+    profile = load_profile(src)
+    profile.active_packs = ["TT05_2026.json"]  # NOI_BO_WX, which owns DOC_RETIRED_TERM_ABSENT, is off
+    save_profile(profile)
+    with pytest.raises(ValueError, match="không tạo phát hiện"):
+        sd.seed(src, tmp_path / "dst", [_retired(src)])
+    assert not (tmp_path / "dst").exists()
