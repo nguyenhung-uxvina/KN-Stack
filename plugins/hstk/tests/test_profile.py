@@ -102,3 +102,37 @@ def test_units_per_mm_default_and_roundtrip(tmp_path):
     p = _profile(tmp_path, units_per_mm=20.0)
     save_profile(p)
     assert load_profile(tmp_path).units_per_mm == 20.0
+
+
+import pytest  # noqa: E402
+from pydantic import ValidationError  # noqa: E402
+
+
+@pytest.mark.parametrize("field,value,needle", [
+    ("code_regex", r"99\.(XX", "code_regex"),
+    ("sheet_ref_regex", r"tờ (\d+", "sheet_ref_regex"),
+    ("sheet_ref_regex", r"tờ \d+", "sheet_ref_regex"),
+    ("sheet_number_regex", r"^\d+_", "sheet_number_regex"),
+    ("sheet_number_regex", r"^(\d+_", "sheet_number_regex"),
+    ("absent_document_patterns", ["ok", "(bad"], "absent_document_patterns"),
+    ("title_block_region", {"x_min_landscape": 0.5}, "title_block_region"),
+    ("title_block_region", {"y_max": 0.2}, "title_block_region"),
+    ("title_block_region", {"y_max": 0.0, "x_min_landscape": 0.5}, "title_block_region"),
+    ("title_block_region", {"y_max": 0.2, "x_min_landscape": 1.5}, "title_block_region"),
+    ("units_per_mm", 0.0, "units_per_mm"),
+    ("units_per_mm", -3.0, "units_per_mm"),
+    ("bom_table_y_range", (0.5, 0.5), "bom_table_y_range"),
+    ("bom_table_y_range", (-0.1, 0.5), "bom_table_y_range"),
+    ("bom_table_y_range", (0.2, 1.2), "bom_table_y_range"),
+    ("paper_sizes", {"A3": (420, 0)}, "paper_sizes"),
+])
+def test_profile_validators_reject(tmp_path, field, value, needle):
+    with pytest.raises(ValidationError) as exc:
+        _profile(tmp_path, **{field: value})
+    assert needle in str(exc.value)
+
+
+def test_profile_validators_accept_edge_values(tmp_path):
+    p = _profile(tmp_path, code_regex="", units_per_mm=None, bom_table_y_range=(0.0, 1.0),
+                 title_block_region={"y_max": 1.0, "x_min_landscape": 1.0}, absent_document_patterns=[])
+    assert p.code_regex == ""

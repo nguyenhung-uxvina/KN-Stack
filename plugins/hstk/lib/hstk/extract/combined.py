@@ -12,6 +12,7 @@ from ezdxf import bbox
 
 from hstk.contracts import Fact, Locator
 from hstk.extract.dxf_sheet import has_extent
+from hstk.extract.errors import describe, scrub
 from hstk.extract.inventory import discover_sheets
 
 EXTRACTOR = "combined@0.1.0"
@@ -56,9 +57,9 @@ def _roundtrip(profile, doc_types: Counter) -> dict:
     except subprocess.CalledProcessError as e:
         tail = (e.stderr or b"").decode("utf-8", "replace").strip()[-300:]
         return {"available": True, "by_type_equal": None,
-                "error": f"bộ chuyển thoát với mã {e.returncode}: {tail}"}
+                "error": f"bộ chuyển thoát với mã {e.returncode}: {scrub(tail, profile.root)}"}
     except Exception as e:  # converter failure is reported, never raised
-        return {"available": True, "by_type_equal": None, "error": str(e)}
+        return {"available": True, "by_type_equal": None, "error": describe(e, profile.root)}
 
 
 def extract_combined(profile) -> list[Fact]:
@@ -70,7 +71,7 @@ def extract_combined(profile) -> list[Fact]:
         msp = ezdxf.readfile(str(root / comb.dxf)).modelspace()
     except Exception as e:  # missing or corrupt combined DXF: report, never raise
         return [_fact("combined_total", comb.dxf, None, "combined_total",
-                      {"error": str(e) or type(e).__name__}, quality="UNREADABLE")]
+                      {"error": describe(e, root)}, quality="UNREADABLE")]
     sheets = discover_sheets(profile)
     cells = {n: comb.origin(n) for n in range(1, max(sheets, default=0) + 1)}
     in_cell: Counter[int] = Counter()

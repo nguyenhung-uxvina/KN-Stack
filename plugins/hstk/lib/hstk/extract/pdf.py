@@ -6,6 +6,7 @@ from pathlib import Path
 import pymupdf as fitz
 
 from hstk.contracts import Fact, Locator
+from hstk.extract.errors import describe
 from hstk.extract.inventory import discover_sheets
 
 EXTRACTOR = "pdf@0.1.0"
@@ -47,7 +48,7 @@ def extract_pdf_pages(profile) -> list[Fact]:
                     "height_mm": round(rect.height * _PT_TO_MM), "pages": doc.page_count}))
         except Exception as e:  # unreadable PDF: report, never raise
             facts.append(_fact("pdf_page", sf.pdf, n, str(n),
-                               {"sheet": n, "error": str(e) or type(e).__name__}, quality="UNREADABLE"))
+                               {"sheet": n, "error": describe(e, root)}, quality="UNREADABLE"))
     comb = profile.combined
     if comb is None:
         return facts
@@ -64,7 +65,7 @@ def extract_pdf_pages(profile) -> list[Fact]:
                     if not pages_equal(cpath, k - 1, sheet_pdfs[k - 1][1], 0)]
     except Exception as e:  # unreadable combined (or sheet) PDF: report, never raise
         facts.append(_fact("combined_pdf", comb.pdf, None, "combined_pdf",
-                           {"pages": 0, "mismatch_pages": [], "error": str(e) or type(e).__name__},
+                           {"pages": 0, "mismatch_pages": [], "error": describe(e, root)},
                            quality="UNREADABLE"))
         return facts
     facts.append(_fact("combined_pdf", comb.pdf, None, "combined_pdf",

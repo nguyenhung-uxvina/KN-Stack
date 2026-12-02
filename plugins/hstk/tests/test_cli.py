@@ -247,3 +247,36 @@ def test_init_writes_draft_once(tmp_path, capsys):
     assert load_profile(root).product_name == "X"
     assert main(["init", str(root), "--force"]) == 0
     assert load_profile(root).product_name == ""
+
+
+def test_cli_bad_profile_value_exit_2_one_line(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    p = make_fake_dossier(root)
+    path = root / "_hstk" / "ho_so.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["code_regex"] = r"99\.(XX"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", "bad"]) == 2
+    out = capsys.readouterr().out.strip()
+    assert "code_regex" in out and len(out.splitlines()) == 1
+    assert "Traceback" not in out
+
+
+def test_cli_unexpected_error_is_one_line_exit_2(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    _approved(tmp_path, monkeypatch)
+    import hstk.extract as ex
+
+    def boom(profile):
+        raise KeyError("boom")
+
+    monkeypatch.setattr(ex, "extract_all", boom)
+    monkeypatch.delenv("HSTK_DEBUG", raising=False)
+    assert main(["audit", str(root), "--run-id", "x"]) == 2
+    out = capsys.readouterr().out
+    assert out.startswith("Lỗi không lường trước: KeyError:") and len(out.strip().splitlines()) == 1
+    monkeypatch.setenv("HSTK_DEBUG", "1")
+    with pytest.raises(KeyError):
+        main(["audit", str(root), "--run-id", "y"])

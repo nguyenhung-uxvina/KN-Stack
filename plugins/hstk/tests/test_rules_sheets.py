@@ -271,3 +271,86 @@ def test_empty_profile_strings_ignored(tmp_path):
         profile.absent_document_patterns = [""]
 
     assert audit_fake(tmp_path, mutate=mutate).findings == []
+
+
+# ---- I3: rules check what the clause text says --------------------------------
+
+def test_text_check_range_comes_from_profile(tmp_path):
+    def narrow(profile):
+        profile.text_heights.check_max = 2.9  # the 3.0 mm odd note is now outside the checked range
+
+    assert audit_fake(tmp_path / "a", odd_text_height=2, mutate=narrow).findings == []
+
+    def only_35(profile):
+        profile.text_heights.allowed = [3.5, 5.0]  # 2.5 mm notes are inside (2.0, 4.6] and not allowed
+
+    res = audit_fake(tmp_path / "b", mutate=only_35)
+    assert {f.clause_id for f in res.findings} == {"NOI_BO_WX:TEXT_HEIGHT_STANDARD"}
+
+    def raise_min(profile):
+        profile.text_heights.allowed = [3.5, 5.0]
+        profile.text_heights.check_min = 2.5  # lower bound is exclusive: 2.5 mm is no longer checked
+
+    assert audit_fake(tmp_path / "c", mutate=raise_min).findings == []
+
+
+def test_text_heights_defaults_and_order_validated():
+    from pydantic import ValidationError
+
+    from hstk.profile import TextHeights
+
+    th = TextHeights()
+    assert (th.check_min, th.check_max) == (2.0, 4.6)
+    with pytest.raises(ValidationError):
+        TextHeights(check_min=3.0, check_max=3.0)
+
+
+def _line_fact_values(profile, name="01_cum_1.dxf"):
+    from hstk.extract.dxf_sheet import extract_sheet
+
+    facts = extract_sheet(profile, _dxf(profile, name), 1)
+    return sorted((f for f in facts if f.kind == "line_style"), key=lambda f: f.fact_id)
+
+
+def test_line_style_every_group_is_a_fact_and_checked(tmp_path):
+    def mutate(profile):
+        path = _dxf(profile, "01_cum_1.dxf")
+        doc = ezdxf.readfile(str(path))
+        doc.modelspace().add_line((0, 0), (10, 0), dxfattribs={"layer": "HIDDEN", "linetype": "DASHED",
+                                                              "ltscale": 20.0})  # dash 6 mm
+        doc.modelspace().add_line((0, 5), (10, 5), dxfattribs={"layer": "OTHER"})
+        doc.saveas(str(path))
+        facts = _line_fact_values(profile)
+        assert [f.fact_id.rsplit(":", 1)[1] for f in facts] == ["HIDDEN#0", "HIDDEN#1"]  # OTHER not listed
+        assert [f.value["dash_mm"] for f in facts] == [3.0, 6.0] and [f.value["count"] for f in facts] == [1, 1]
+
+    res = audit_fake(tmp_path, mutate=mutate)
+    msgs = _msgs(res, "LINE_STYLE_STANDARD", 1)
+    assert len(msgs) == 1 and "6" in msgs[0]
+    assert not _msgs(res, "LINE_STYLE_STANDARD", 2)
+
+
+def test_line_style_dash_uses_header_ltscale(tmp_path):
+    def mutate(profile):
+        path = _dxf(profile, "01_cum_1.dxf")
+        doc = ezdxf.readfile(str(path))
+        doc.header["$LTSCALE"] = 2.0
+        doc.saveas(str(path))
+
+    msgs = _msgs(audit_fake(tmp_path, mutate=mutate), "LINE_STYLE_STANDARD", 1)
+    assert len(msgs) == 1 and "6" in msgs[0]
+
+
+def test_dossier_without_cross_references_is_valid_not_missing_evidence(tmp_path):
+    def strip_notes(profile):
+        for path in sorted((Path(profile.root) / "ban_ve" / "dxf").glob("*.dxf")):
+            doc = ezdxf.readfile(str(path))
+            for e in list(doc.modelspace().query("MTEXT")):
+                if e.plain_text().startswith("Ghi chú"):
+                    doc.modelspace().delete_entity(e)
+            doc.saveas(str(path))
+        rebuild_combined(profile)
+
+    res = audit_fake(tmp_path, mutate=strip_notes)
+    assert res.findings == []
+    assert res.clauses_run == 16

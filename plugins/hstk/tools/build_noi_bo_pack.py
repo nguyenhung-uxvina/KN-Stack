@@ -38,6 +38,10 @@ A = {
  "F3": "Bỏ dấu nháp, tệp `_NHAP` sau khi duyệt",
  "F4": "Mọi điểm trong báo cáo rà soát đã đóng hoặc có quyết định của CEO",
 }
+TEXT_SCOPE = ("Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc định trên 2,0 đến 4,6 mm) phải thuộc cỡ chuẩn; "
+              "tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.")
+LINE_SCOPE = ("Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. "
+              "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.")
 # rule_id, row, severity, required kinds, scope, test cases
 M = [
  ("FILESET_COMPLETE","A1","MAJOR",["sheet_file","tree_sheet"],"Đủ tệp DXF và PDF cho mọi tờ trong cây; số tờ liền từ 1; không trùng số tờ",
@@ -48,17 +52,17 @@ M = [
   [("test_no_tree_gives_needs_evidence","FAIL","Thiếu tệp cây"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("TITLE_BLOCK_MATCH_TREE","A2","MAJOR",["title_block","frame","tree_sheet"],"Ô tên khớp cây: ký hiệu, tên, tờ, số tờ, khổ giấy",
   [("test_title_block_mismatch","FAIL","Tên tờ 2 khác cây"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
- ("CODE_REF_IN_TREE","A3","MAJOR",["code_ref","tree_code"],"Mọi ký hiệu dẫn chiếu có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
+ ("CODE_REF_IN_TREE","A3","MAJOR",["tree_code"],"Mọi ký hiệu dẫn chiếu có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
   [("test_code_ref_unknown_flagged","FAIL","Ký hiệu lạ"),("test_code_ref_variant_suffix_passes","PASS","Hậu tố biến thể có gốc trong cây")]),
- ("SHEET_REF_IN_RANGE","A4","MAJOR",["sheet_ref","sheet_file"],"Dẫn chiếu «tờ n» nằm trong phạm vi 1 đến số tờ",
+ ("SHEET_REF_IN_RANGE","A4","MAJOR",["sheet_file"],"Dẫn chiếu «tờ n» nằm trong phạm vi 1 đến số tờ",
   [("test_defect_gives_one_finding[bad_sheet_ref]","FAIL","Dẫn chiếu tờ 9"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("ABSENT_DOC_REF","A5","MAJOR",["text"],"Không dẫn chiếu tài liệu không có trong hồ sơ",
   [("test_defect_gives_one_finding[absent_doc_ref]","FAIL","Dẫn tài liệu vắng"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("RETIRED_TERM_ABSENT","A6","MAJOR",["text"],"Không còn tên gọi cũ trong danh sách tên cũ",
   [("test_defect_gives_one_finding[retired_term]","FAIL","Còn tên cũ ở tờ 2"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
- ("TEXT_HEIGHT_STANDARD","A7","MINOR",["text","title_block"],"Chữ đúng cỡ chuẩn; tên trong ô tên đúng cỡ chuẩn; bỏ qua tờ bảng",
+ ("TEXT_HEIGHT_STANDARD","A7","MINOR",["text","title_block"],TEXT_SCOPE,
   [("test_defect_gives_one_finding[odd_text_height]","FAIL","Chữ cỡ lẻ 3,0 mm"),("test_bom_sheet_text_height_skipped","PASS","Tờ bảng kê được bỏ qua")]),
- ("LINE_STYLE_STANDARD","A7","MINOR",["line_style"],"Lớp nét đúng kiểu và đúng độ dài đoạn nét",
+ ("LINE_STYLE_STANDARD","A7","MINOR",["line_style"],LINE_SCOPE,
   [("test_line_style_wrong_dash_flagged","FAIL","Đoạn nét lệch chuẩn"),("test_clean_dossier_no_findings","PASS","Lớp nét khuất đúng chuẩn")]),
  ("PDF_SIZE_MATCH_FRAME","A8","MAJOR",["pdf_page","frame"],"Khổ trang PDF đúng khổ và chiều của khung",
   [("test_defect_gives_one_finding[wrong_pdf_size]","FAIL","PDF tờ 1 sai khổ"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
@@ -80,7 +84,11 @@ NO_ROW = ("Không có dòng riêng trong tệp bài học; điều kiện tiên 
 REQUIRES = {  # rule_id -> dotted DossierProfile path; the engine skips the clause when it is None
     "COMBINED_ENTITY_COUNT": "combined", "COMBINED_PDF_MATCH": "combined", "COMBINED_DWG_ROUNDTRIP": "combined.dwg",
 }
-PROV = {  # rules without a lessons-file row of their own: rule_id -> (source_quote, source_verified)
+NARROWED = ("; điều khoản viết lại theo phạm vi luật máy thực kiểm "
+            "(phán quyết của người điều phối, chờ CEO duyệt)")
+PROV = {  # rules whose quote/provenance differ from the lessons-file row: rule_id -> (source_quote, source_verified)
+    "TEXT_HEIGHT_STANDARD": (TEXT_SCOPE, SRC + "A7" + NARROWED),
+    "LINE_STYLE_STANDARD": (LINE_SCOPE, SRC + "A7" + NARROWED),
     "TREE_READABLE": ("JSON cây sản phẩm phải đọc được và đúng sơ đồ.", NO_ROW.format("A1/A2")),
     "FRAME_PRESENT": ("Mỗi tờ phải có khung in nhận ra được khổ giấy.", NO_ROW.format("A1/A2")),
 }

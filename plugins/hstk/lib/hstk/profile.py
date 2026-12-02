@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator, model_validator
 
 import hstk
 
@@ -21,6 +22,16 @@ class TextHeights(BaseModel):  # mm on paper
     view_name: float = 3.5
     note: float = 2.5
     allowed: list[float] = [2.5, 3.5, 5.0]
+    # TEXT_HEIGHT_STANDARD checks texts outside the title block with check_min < height <= check_max (mm):
+    # small dimension-style texts and large view titles are outside the standard-size check.
+    check_min: float = 2.0
+    check_max: float = 4.6
+
+    @model_validator(mode="after")
+    def _range(self) -> "TextHeights":
+        if not 0 <= self.check_min < self.check_max:
+            raise ValueError("text_heights: cần 0 <= check_min < check_max")
+        return self
 
 
 class LineStyle(BaseModel):
@@ -75,6 +86,68 @@ class DossierProfile(BaseModel):
     reference_dirs: list[str] = []
     reference_marker: str = "Tài liệu tham khảo"
     temp_dir_names: list[str] = ["_oda_in", "_oda_out"]
+
+    @field_validator("sheet_number_regex", "sheet_ref_regex")
+    @classmethod
+    def _regex_with_group(cls, v: str, info) -> str:
+        rx = _compile(info.field_name, v)
+        if rx.groups < 1:
+            raise ValueError(f"{info.field_name}: mẫu phải có ít nhất một nhóm bắt trong ngoặc tròn")
+        return v
+
+    @field_validator("code_regex")
+    @classmethod
+    def _code_regex(cls, v: str) -> str:
+        if v:
+            _compile("code_regex", v)
+        return v
+
+    @field_validator("absent_document_patterns")
+    @classmethod
+    def _absent_patterns(cls, v: list[str]) -> list[str]:
+        for pat in v:
+            if pat:
+                _compile("absent_document_patterns", pat)
+        return v
+
+    @field_validator("paper_sizes")
+    @classmethod
+    def _paper_sizes(cls, v: dict[str, tuple[float, float]]) -> dict[str, tuple[float, float]]:
+        for key, (w, h) in v.items():
+            if not (w > 0 and h > 0):
+                raise ValueError(f"paper_sizes: khổ {key} phải có chiều rộng và chiều cao lớn hơn 0")
+        return v
+
+    @field_validator("units_per_mm")
+    @classmethod
+    def _units(cls, v: float | None) -> float | None:
+        if v is not None and not v > 0:
+            raise ValueError("units_per_mm: phải để trống (null) hoặc lớn hơn 0")
+        return v
+
+    @field_validator("title_block_region")
+    @classmethod
+    def _region(cls, v: dict[str, float]) -> dict[str, float]:
+        for key in ("y_max", "x_min_landscape"):
+            if key not in v:
+                raise ValueError(f"title_block_region: thiếu khoá {key}")
+            if not 0 < v[key] <= 1:
+                raise ValueError(f"title_block_region: {key} phải lớn hơn 0 và không quá 1")
+        return v
+
+    @field_validator("bom_table_y_range")
+    @classmethod
+    def _bom_range(cls, v: tuple[float, float] | None) -> tuple[float, float] | None:
+        if v is not None and not 0 <= v[0] < v[1] <= 1:
+            raise ValueError("bom_table_y_range: cần 0 <= đầu < cuối <= 1")
+        return v
+
+
+def _compile(field: str, pattern: str) -> re.Pattern[str]:
+    try:
+        return re.compile(pattern)
+    except re.error as exc:
+        raise ValueError(f"{field}: mẫu regex không hợp lệ ({exc})") from None
 
 
 def _profile_path(dossier_root: Path) -> Path:

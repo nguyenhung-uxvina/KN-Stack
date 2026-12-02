@@ -148,7 +148,7 @@ def text_height_standard(ctx: RuleContext, clause: Clause):
     for f in sheet_facts(ctx, "text"):
         h = f.value["height_mm"]
         if (not f.value["in_title_block"] and f.locator.sheet not in table_sheets
-                and 2.0 < h <= 4.6 and not _near(h, th.allowed)):
+                and th.check_min < h <= th.check_max and not _near(h, th.allowed)):
             yield Violation(f"Tờ {f.locator.sheet}: chữ cỡ {h:g} mm không thuộc cỡ chuẩn {allowed} mm.", [f])
     for f in sheet_facts(ctx, "title_block"):
         v = f.value
@@ -169,8 +169,8 @@ def line_style_standard(ctx: RuleContext, clause: Clause):
         if bad_type or dash is None or abs(dash - s.dash_mm) > DASH_TOL:
             got = "không có" if dash is None else f"{dash:g}"
             yield Violation(
-                f"Tờ {f.locator.sheet}: lớp {s.layer} dùng nét {f.value['linetype']} (đoạn {got} mm), "
-                f"chuẩn {s.linetype} (đoạn {s.dash_mm:g} mm).", [f])
+                f"Tờ {f.locator.sheet}: lớp {s.layer} có {f.value['count']} nét dùng nét {f.value['linetype']} "
+                f"(đoạn {got} mm), chuẩn {s.linetype} (đoạn {s.dash_mm:g} mm).", [f])
 
 
 @rule("PDF_SIZE_MATCH_FRAME", V)
@@ -179,7 +179,8 @@ def pdf_size_match_frame(ctx: RuleContext, clause: Clause):
     for f in sheet_facts(ctx, "pdf_page"):
         n = f.locator.sheet
         if f.quality != "CLEAN":
-            yield Violation(f"Tờ {n}: không đọc được tệp PDF.", [f])
+            yield Violation(f"Tờ {n}: không đọc được tệp PDF." if n is not None
+                            else f"Không đọc được tệp PDF {f.locator.document}.", [f])
             continue
         fr = frames.get(n)
         if fr is None:

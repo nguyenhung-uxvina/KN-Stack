@@ -55,4 +55,6 @@ python plugins/hstk/tools/seed_defects.py <hồ sơ nguồn> <thư mục đích>
  {"type": "combined_pdf_drop_page", "page": 3}]
 ```
 
+Công cụ chỉ sửa DXF của bộ gộp, nên nếu bản khai nguồn có DWG bộ gộp thì bản cấy bỏ khai báo DWG (ghi trong `notes` của tệp kỳ vọng): phép chuyển ngược DWG không được thử trên bản cấy. Tệp kỳ vọng có dạng `{"notes": [...], "items": [...]}`.
+
 Chín loại: `wrong_pdf_size`, `retired_term`, `bad_sheet_ref`, `bom_cell`, `combined_extra_entity`, `combined_pdf_drop_page`, `odd_text_height`, `absent_doc_ref`, `reference_unmarked`. Sau đó duyệt gói luật rồi chạy `audit` trên bản cấy và so với danh sách kỳ vọng.

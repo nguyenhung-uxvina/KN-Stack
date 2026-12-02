@@ -87,7 +87,7 @@ def test_seed_each_type_detected(tmp_path, kind):
     assert sum(got.values()) == sum(len(it["expected"]) for it in items)
     assert all(e["clause_id"].startswith("NOI_BO_WX:") for e in items[0]["expected"])
     written = json.loads((tmp_path / "dst" / "_hstk" / "cay_loi_ky_vong.json").read_text(encoding="utf-8"))
-    assert written == items
+    assert written == {"notes": [], "items": items}
     assert load_profile(tmp_path / "dst").root == str((tmp_path / "dst").resolve())
 
 
@@ -260,3 +260,20 @@ def test_interrupt_wins_even_when_cleanup_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(sd.shutil, "rmtree", lambda *a, **k: (_ for _ in ()).throw(OSError("locked")))
     with pytest.raises(KeyboardInterrupt):
         sd.seed(tmp_path / "src", tmp_path / "dst", [CASES["retired_term"]])
+
+
+def test_seed_drops_dwg_from_seeded_profile_and_notes_it(tmp_path):
+    from hstk.profile import save_profile
+
+    src = tmp_path / "src"
+    prof = make_fake_dossier(src)
+    prof.combined.dwg = "ban_ve/bo_gop.dwg"
+    (src / "ban_ve" / "bo_gop.dwg").write_bytes(b"dummy")
+    save_profile(prof)
+    items = sd.seed(src, tmp_path / "dst", [CASES["combined_extra_entity"]])
+    assert load_profile(tmp_path / "dst").combined.dwg is None
+    assert load_profile(src).combined.dwg == "ban_ve/bo_gop.dwg"  # the source profile is untouched
+    written = json.loads((tmp_path / "dst" / "_hstk" / "cay_loi_ky_vong.json").read_text(encoding="utf-8"))
+    assert written["items"] == items
+    assert len(written["notes"]) == 1 and "DWG" in written["notes"][0]
+    assert _fail_keys(tmp_path / "dst", tmp_path) == _expected_keys(items)

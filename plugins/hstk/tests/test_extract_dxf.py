@@ -146,3 +146,42 @@ def test_duplicate_sheet_numbers_surface(tmp_path):
     assert inv[2]["dxf"] == "ban_ve/dxf/02_copy.dxf"
     sheets = {f.locator.sheet for f in extract_all(p) if f.kind == "frame" and not f.value.get("reference")}
     assert sheets == {1, 2, 3}
+
+
+def test_extract_all_isolates_unexpected_errors(tmp_path, monkeypatch):
+    import hstk.extract as ex
+
+    profile = make_fake_dossier(tmp_path)
+    real = ex.extract_sheet
+
+    def flaky(profile, path, sheet):
+        if sheet == 2:
+            raise RuntimeError("entity odd")
+        return real(profile, path, sheet)
+
+    monkeypatch.setattr(ex, "extract_sheet", flaky)
+    facts = ex.extract_all(profile)
+    bad = [f for f in facts if f.kind == "frame" and f.locator.sheet == 2]
+    assert len(bad) == 1 and bad[0].quality == "UNREADABLE"
+    assert bad[0].value["error"] == "RuntimeError: entity odd"
+    assert any(f.kind == "frame" and f.locator.sheet == 1 and f.quality == "CLEAN" for f in facts)
+
+
+@pytest.mark.parametrize("target,kind,key", [
+    ("extract_tree", "tree_error", "reason"),
+    ("extract_pdf_pages", "pdf_page", "error"),
+    ("extract_combined", "combined_total", "error"),
+])
+def test_extract_all_isolates_other_extractors(tmp_path, monkeypatch, target, kind, key):
+    import hstk.extract as ex
+
+    profile = make_fake_dossier(tmp_path)
+
+    def boom(profile):
+        raise ValueError("odd")
+
+    monkeypatch.setattr(ex, target, boom)
+    facts = ex.extract_all(profile)
+    bad = [f for f in facts if f.kind == kind and f.quality == "UNREADABLE"]
+    assert len(bad) == 1 and "ValueError: odd" in bad[0].value[key]
+    assert any(f.kind == "title_block" for f in facts)  # other extractors still ran

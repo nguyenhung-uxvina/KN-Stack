@@ -10,6 +10,7 @@ import ezdxf
 from ezdxf import bbox
 
 from hstk.contracts import Fact, Locator
+from hstk.extract.errors import describe
 
 EXTRACTOR = "dxf_sheet@0.1.0"
 _LINE_TYPES = {"LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELLIPSE"}
@@ -121,12 +122,18 @@ def _dash_mm(doc, linetype: str, ltscale: float, upm: float) -> float | None:
     return max(dashes) * ltscale / upm
 
 
+def unreadable_frame(profile, dxf_path: Path, sheet: int | None, exc: BaseException) -> Fact:
+    """The single fact reported for a sheet DXF that could not be processed."""
+    return _fact("frame", _rel(profile, dxf_path), sheet, "frame",
+                 {"error": describe(exc, profile.root)}, quality="UNREADABLE")
+
+
 def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
     doc_id = _rel(profile, dxf_path)
     try:
         doc = ezdxf.readfile(str(dxf_path))
     except Exception as e:  # unreadable file: report, never raise
-        return [_fact("frame", doc_id, sheet, "frame", {"error": str(e)}, quality="UNREADABLE")]
+        return [unreadable_frame(profile, dxf_path, sheet, e)]
     msp = doc.modelspace()
     frame, problem = find_frame(profile, msp)
     if problem is not None:
@@ -176,22 +183,26 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
         "code": code, "code_text": code_text, "name": name, "sheet_no": sheet_no, "sheet_total": sheet_total,
         "name_height_mm": name_h}, unit="mm"))
 
-    by_layer: dict[str, Counter] = {}
+    listed = {ls.layer for ls in profile.line_styles}
+    header_scale = float(doc.header.get("$LTSCALE", 1.0) or 1.0)
+    groups: dict[str, Counter] = {}  # layer -> Counter[(linetype, dash_mm rounded to 0.01 | None)]
     counts: Counter[str] = Counter()
     with_extent = 0
     for e in msp:
         counts[e.dxftype()] += 1
         with_extent += has_extent(e)
-        if e.dxftype() in _LINE_TYPES:
+        if e.dxftype() in _LINE_TYPES and e.dxf.layer in listed:
             lt = e.dxf.linetype
             if lt.upper() == "BYLAYER":
                 lt = doc.layers.get(e.dxf.layer).dxf.linetype if e.dxf.layer in doc.layers else "CONTINUOUS"
-            by_layer.setdefault(e.dxf.layer, Counter())[(lt, float(e.dxf.ltscale))] += 1
-    for layer in sorted(by_layer):
-        (lt, scale), _ = min(by_layer[layer].items(), key=lambda kv: (-kv[1], kv[0]))
-        facts.append(_fact("line_style", doc_id, sheet, layer, {
-            "layer": layer, "linetype": lt, "dash_mm": _dash_mm(doc, lt, scale, upm),
-            "count": sum(by_layer[layer].values())}))
+            dash = _dash_mm(doc, lt, float(e.dxf.ltscale) * header_scale, upm)
+            groups.setdefault(e.dxf.layer, Counter())[(lt, None if dash is None else round(dash, 2))] += 1
+    for layer in sorted(groups):
+        ordered = sorted(groups[layer].items(),
+                         key=lambda kv: (-kv[1], kv[0][0], kv[0][1] is not None, kv[0][1] or 0.0))
+        for k, ((lt, dash), n) in enumerate(ordered):
+            facts.append(_fact("line_style", doc_id, sheet, f"{layer}#{k}", {
+                "layer": layer, "linetype": lt, "dash_mm": dash, "count": n}))
     facts.append(_fact("entity_count", doc_id, sheet, "entity_count",
                        {"total": sum(counts.values()), "with_extent": with_extent, "by_type": dict(sorted(counts.items()))}))
     return facts

@@ -25,7 +25,7 @@ def _profile(mark="T"):
         product_name="Sản phẩm giả 99", mark=mark, regulation="TT05_2026", classified_ok=True,
         hstk_version="0.1.0", active_packs=["P.json"], root=".",
         sheet_dxf_glob="*.dxf", sheet_pdf_glob="*.pdf", frame_block_prefix="KHUNG",
-        title_block_region={"y_max": 0.21}, code_regex=r"99\.XX-00\.\d\d",
+        title_block_region={"y_max": 0.21, "x_min_landscape": 0.5}, code_regex=r"99\.XX-00\.\d\d",
     )
 
 

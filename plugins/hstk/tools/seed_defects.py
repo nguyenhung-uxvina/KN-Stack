@@ -1,7 +1,8 @@
 """Seed known defects into a COPY of a dossier and record which rule must catch each one.
 
 Usage: python seed_defects.py <src> <dst> <spec.json>
-The source is never modified. The expected findings are written to <dst>/_hstk/cay_loi_ky_vong.json.
+The source is never modified. The expected findings are written to <dst>/_hstk/cay_loi_ky_vong.json
+as {"notes": [...], "items": [...]}; a combined DWG is dropped from the copy's profile (noted there).
 """
 from __future__ import annotations
 
@@ -245,6 +246,12 @@ def seed(src_root: Path, dst_root: Path, spec: list[dict]) -> list[dict]:
                 shutil.rmtree(dst / PROFILE_DIR / d)
         profile = load_profile(dst)
         profile.root = str(dst)
+        notes: list[str] = []
+        if profile.combined is not None and profile.combined.dwg:
+            # the seeding edits the combined DXF only, so the DWG round trip would fail on the copy
+            notes.append(f"Đã bỏ khai báo DWG bộ gộp ({profile.combined.dwg}) khỏi bản khai của bản cấy: "
+                         "lỗi chỉ cấy vào DXF nên phép chuyển ngược DWG không được thử trên bản cấy.")
+            profile.combined.dwg = None
         save_profile(profile)
         result = []
         for item in spec:
@@ -257,7 +264,8 @@ def seed(src_root: Path, dst_root: Path, spec: list[dict]) -> list[dict]:
                 raise ValueError(f"{item.get('type')} {item}: {' '.join(str(exc).split())[:300]}") from exc
             result.append({"defect": item, "expected": expected})
         (dst / PROFILE_DIR / EXPECTED_FILE).write_text(
-            json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            json.dumps({"notes": notes, "items": result}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8")
         return result
     except BaseException as exc:
         leftover = None

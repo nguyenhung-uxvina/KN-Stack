@@ -177,3 +177,8 @@ def main(argv: list[str] | None = None) -> int:
     except CliError as exc:
         print(exc)
         return 2
+    except Exception as exc:  # last resort: one Vietnamese line; HSTK_DEBUG=1 shows the traceback
+        if os.environ.get("HSTK_DEBUG") == "1":
+            raise
+        print(f"Lỗi không lường trước: {type(exc).__name__}: {_oneline(exc)}")
+        return 2

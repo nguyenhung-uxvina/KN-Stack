@@ -239,3 +239,30 @@ def test_combined_pdf_content_mismatch(tmp_path):
         d.save(tmp_path / "drawn.pdf")
     shutil_copy(tmp_path / "drawn.pdf", pdfs[1])
     assert _of(extract_pdf_pages(p), "combined_pdf")[0].value["mismatch_pages"] == [2]
+
+
+def test_error_findings_do_not_embed_location(tmp_path):
+    """The same fault in two copies of a dossier gives identical finding ids (no absolute paths or temp names)."""
+    from audit_helpers import audit_fake
+
+    ids = []
+    for name in ("copy_one", "copy_two_longer"):
+        root = tmp_path / name
+        root.mkdir()
+
+        def mutate(profile):
+            (Path(profile.root) / profile.combined.dxf).unlink()
+            (Path(profile.root) / profile.combined.pdf).write_bytes(b"not a pdf")
+
+        res = audit_fake(root, mutate=mutate)
+        ids.append(sorted(f.finding_id for f in res.findings if "combined" in f.clause_id.lower()))
+    assert ids[0] and ids[0] == ids[1]
+
+
+def test_describe_strips_root_and_temp_names(tmp_path):
+    from hstk.extract.errors import describe
+
+    exc = OSError(f"No such file: '{tmp_path}" + r"\ban_ve\a.dxf' and C:\Temp\hstk_oda_x1y2\in\b.dwg")
+    text = describe(exc, tmp_path)
+    assert str(tmp_path) not in text and "hstk_oda_" not in text and "Temp" not in text
+    assert text.startswith("OSError: ") and "a.dxf" in text and "b.dwg" in text

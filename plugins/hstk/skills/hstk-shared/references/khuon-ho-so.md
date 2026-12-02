@@ -25,13 +25,17 @@ Mỗi hồ sơ có một bản khai khuôn. Mọi giá trị riêng của hồ s
 | tree_schema | Sơ đồ JSON cây sản phẩm; hiện chỉ có wx_v1 | wx_v1 | Công cụ |
 | bom_table_y_range | Khoảng y tương đối (0..1, tính từ mép dưới khung) của vùng bảng trên tờ bảng kê; null = không trích bảng | [0.30, 0.90] | CEO |
 | combined | Bộ gộp: dxf, pdf, dwg, cell_dx, cell_dy, columns, cell_y_margin (độ lệch dọc của ô, mặc định 0) (hoặc null) | cell_dx 14000, columns 10 | Trợ lý |
-| text_heights | Cỡ chữ mm trên giấy và danh sách cỡ cho phép | allowed [2.5, 3.5, 5.0] | CEO |
-| line_styles | Layer, kiểu nét, độ dài đoạn nét (mm) | KHUAT, DASHED, 3.0 | CEO |
+| text_heights | Cỡ chữ mm trên giấy: `title_block_name` (tên gọi trong ô tên, luật kiểm), `allowed` (các cỡ chuẩn, luật kiểm) và khoảng kiểm `check_min` (loại trừ, mặc định 2,0), `check_max` (bao gồm, mặc định 4,6). Chữ ngoài ô tên chỉ bị kiểm cỡ khi nằm trong khoảng kiểm: chữ nhỏ kiểu ghi kích thước và tiêu đề hình lớn nằm ngoài khoảng nên không bị luật này kiểm. `view_title`, `view_name`, `note` chỉ để tham khảo và để công cụ cấy lỗi dùng, không luật nào kiểm | allowed [2.5, 3.5, 5.0], check_min 2.0, check_max 4.6 | CEO |
+| line_styles | Layer, kiểu nét, độ dài đoạn nét (mm). Luật kiểm mọi nhóm (lớp, kiểu nét, độ dài đoạn) trên các lớp khai ở đây; độ dài đoạn tính theo `$LTSCALE` của tệp nhân tỉ lệ từng nét. Nét khuất hay đường tâm vẽ trên lớp khác không được kiểm | KHUAT, DASHED, 3.0 | CEO |
 | retired_terms | Tên gọi đã đổi, không được còn xuất hiện | ["Tên cũ"] | CEO |
 | absent_document_patterns | Mẫu dẫn chiếu tới tài liệu không có trong bộ | ["bản vẽ lắp tổng"] | CEO |
 | reference_dirs | Thư mục tài liệu tham khảo ngoài bộ bản vẽ | ["tham_khao"] | Trợ lý |
 | reference_marker | Dấu hiệu đánh dấu tài liệu tham khảo | Tài liệu tham khảo | Trợ lý |
 | temp_dir_names | Thư mục tạm bỏ qua khi kiểm kê | ["_oda_in", "_oda_out"] | Công cụ |
+
+## Giá trị được kiểm khi đọc bản khai
+
+Bản khai sai giá trị không chạy: `audit` in một dòng nêu tên trường và thoát với mã 2. Các kiểm tra: mọi mẫu regex (`sheet_number_regex`, `code_regex` khi không rỗng, `sheet_ref_regex`, từng mục của `absent_document_patterns`) phải biên dịch được; `sheet_number_regex` và `sheet_ref_regex` phải có ít nhất một nhóm bắt; `title_block_region` có đủ hai khoá `y_max`, `x_min_landscape`, mỗi giá trị lớn hơn 0 và không quá 1; `units_per_mm` là null hoặc lớn hơn 0; `bom_table_y_range` là null hoặc 0 <= đầu < cuối <= 1; kích thước trong `paper_sizes` lớn hơn 0; `text_heights.check_min` nhỏ hơn `check_max`.
 
 ## Sơ đồ cây sản phẩm wx_v1
 

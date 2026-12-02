@@ -35,3 +35,13 @@ def test_pack_generator_reproduces_file(tmp_path):
     build_noi_bo_pack.main(out)
     assert out.read_text(encoding="utf-8").rstrip("\n") == PACK.read_text(encoding="utf-8").rstrip("\n")
     assert not re.search(r"\d\d\.BM-", Path(build_noi_bo_pack.__file__).read_text(encoding="utf-8"))
+
+
+def test_scopes_state_what_is_checked():
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    by_rule = {c.rule_id: c for c in pack.clauses if c.rule_id}
+    t, line = by_rule["TEXT_HEIGHT_STANDARD"], by_rule["LINE_STYLE_STANDARD"]
+    assert "Chữ ngoài khoảng kiểm không được luật này kiểm." in t.scope
+    assert "Chữ ngoài khoảng kiểm không được luật này kiểm." in t.source_quote
+    assert "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm." in line.scope
+    assert "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm." in line.source_quote

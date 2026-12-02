@@ -170,7 +170,6 @@
       "rule_id": "CODE_REF_IN_TREE",
       "severity": "MAJOR",
       "required_fact_kinds": [
-        "code_ref",
         "tree_code"
       ],
       "params": {},
@@ -207,7 +206,6 @@
       "rule_id": "SHEET_REF_IN_RANGE",
       "severity": "MAJOR",
       "required_fact_kinds": [
-        "sheet_ref",
         "sheet_file"
       ],
       "params": {},
@@ -311,7 +309,7 @@
       "standard_code": "WX-HSTK",
       "edition": "2026.1",
       "effective_date": "2026-12-02",
-      "scope": "Chữ đúng cỡ chuẩn; tên trong ô tên đúng cỡ chuẩn; bỏ qua tờ bảng",
+      "scope": "Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc định trên 2,0 đến 4,6 mm) phải thuộc cỡ chuẩn; tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.",
       "check_kind": "MACHINE",
       "rule_id": "TEXT_HEIGHT_STANDARD",
       "severity": "MINOR",
@@ -320,8 +318,8 @@
         "title_block"
       ],
       "params": {},
-      "source_quote": "Đúng chuẩn mục 2.2 dòng 16; không chữ lẻ cỡ; không lớp nét liền chứa nét khuất, đường tâm",
-      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A7",
+      "source_quote": "Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc định trên 2,0 đến 4,6 mm) phải thuộc cỡ chuẩn; tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A7; điều khoản viết lại theo phạm vi luật máy thực kiểm (phán quyết của người điều phối, chờ CEO duyệt)",
       "applies_to_marks": [
         "T",
         "A",
@@ -348,7 +346,7 @@
       "standard_code": "WX-HSTK",
       "edition": "2026.1",
       "effective_date": "2026-12-02",
-      "scope": "Lớp nét đúng kiểu và đúng độ dài đoạn nét",
+      "scope": "Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.",
       "check_kind": "MACHINE",
       "rule_id": "LINE_STYLE_STANDARD",
       "severity": "MINOR",
@@ -356,8 +354,8 @@
         "line_style"
       ],
       "params": {},
-      "source_quote": "Đúng chuẩn mục 2.2 dòng 16; không chữ lẻ cỡ; không lớp nét liền chứa nét khuất, đường tâm",
-      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A7",
+      "source_quote": "Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A7; điều khoản viết lại theo phạm vi luật máy thực kiểm (phán quyết của người điều phối, chờ CEO duyệt)",
       "applies_to_marks": [
         "T",
         "A",
