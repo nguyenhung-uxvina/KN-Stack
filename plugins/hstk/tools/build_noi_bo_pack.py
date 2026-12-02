@@ -45,7 +45,10 @@ TEXT_SCOPE = ("Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc địn
               "tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.")
 LINE_SCOPE = ("Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. "
               "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.")
-SHEET_REF_SCOPE = ("Dẫn chiếu «tờ n/m»: n không vượt m, và m khớp số tờ của bản vẽ được dẫn trong cây sản phẩm. "
+SHEET_REF_SCOPE = ("Dẫn chiếu «tờ n/m»: n không vượt m. Số m chỉ được so với cây sản phẩm khi có một mã hiệu "
+                   "đứng trong 40 ký tự trước «tờ n/m» và mã hiệu đó có trong cây; khi đó m phải khớp số tờ của "
+                   "bản vẽ được dẫn trong cây (không tính bản vẽ chỉ một tờ khi m khác 1). Nếu không có mã hiệu như "
+                   "vậy, hoặc mã hiệu không có trong cây, chỉ kiểm n không vượt m. "
                    "Dẫn chiếu «tờ n» không kèm «/m»: n nằm trong 1 đến số tờ của bộ.")
 EDITION = "2026.2"
 REVISED_IN_2026_2 = {f"NOI_BO_WX:{r}" for r in ("SHEET_REF_IN_RANGE", "HUMAN_D1", "HUMAN_D2", "HUMAN_E1")}

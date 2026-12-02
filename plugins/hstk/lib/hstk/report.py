@@ -183,6 +183,8 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
     open_fails = [f for f in fails if not f.waived]
     waived = [f for f in fails if f.waived]
     out += ["## Phát hiện của luật máy còn mở", ""]
+    if any(loc.paragraph is not None for f in result.findings for loc in f.locators):
+        out += ["Ghi chú: «đoạn n» là số thứ tự đọc của đoạn trong tệp Word, đếm từ 0, tính cả đoạn rỗng và ô bảng.", ""]
     out += _table(open_fails, basis) if open_fails else ["Không có."]
 
     other = [f for f in result.findings

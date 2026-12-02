@@ -201,7 +201,7 @@
       "standard_code": "WX-HSTK",
       "edition": "2026.2",
       "effective_date": "2026-12-02",
-      "scope": "Dẫn chiếu «tờ n/m»: n không vượt m, và m khớp số tờ của bản vẽ được dẫn trong cây sản phẩm. Dẫn chiếu «tờ n» không kèm «/m»: n nằm trong 1 đến số tờ của bộ.",
+      "scope": "Dẫn chiếu «tờ n/m»: n không vượt m. Số m chỉ được so với cây sản phẩm khi có một mã hiệu đứng trong 40 ký tự trước «tờ n/m» và mã hiệu đó có trong cây; khi đó m phải khớp số tờ của bản vẽ được dẫn trong cây (không tính bản vẽ chỉ một tờ khi m khác 1). Nếu không có mã hiệu như vậy, hoặc mã hiệu không có trong cây, chỉ kiểm n không vượt m. Dẫn chiếu «tờ n» không kèm «/m»: n nằm trong 1 đến số tờ của bộ.",
       "check_kind": "MACHINE",
       "rule_id": "SHEET_REF_IN_RANGE",
       "severity": "MAJOR",

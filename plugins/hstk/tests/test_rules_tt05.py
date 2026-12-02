@@ -660,3 +660,51 @@ def test_pure_fragments_have_no_trailing_period():
         *tt05.text_doc_symbol_problems("99.XX-00", "", "  ", "TH", check="suffix", expected_suffix="ĐK"),
         *tt05.industry_code_problems("20", codes)]
     assert len(fragments) >= 8 and not [x for x in fragments if x.endswith(".")]
+
+
+# ---- the clause texts say what the code does (C1-C6) ---------------------------------------------
+
+def test_code_structure_extended_parts_and_missing_groups_are_reported():
+    assert tt05.code_structure_problems("99.XX-00.01.02-3", "99", "XX-00") == []  # the one suffix accepted
+    assert tt05.code_structure_problems("99.XX-00", "99", "XX-00")  # at least one số hiệu group is required
+    assert tt05.code_structure_problems("99.XX-00.01-2.03", "99", "XX-00")  # extended part «-T.CC-I.SSS»
+    assert tt05.code_structure_problems("99.XX-00.01.02-A", "99", "XX-00")  # only «-<chữ số>»
+
+
+def test_reference_dxf_is_not_a_product_drawing(tmp_path):
+    def only_reference(profile):
+        assert profile.reference_dirs == ["tham_khao"] and (Path(profile.root) / "tham_khao" / "01_tk.dxf").is_file()
+        profile.sheet_dxf_glob, profile.sheet_pdf_glob = "khong_co/*.dxf", "khong_co/*.pdf"
+
+    _, found = _run(tmp_path, only_reference)
+    comp = [f for f in found if f.clause_id == K1C]
+    assert len(comp) == 1 and "bản vẽ" in comp[0].message
+
+
+def test_clause_scopes_label_the_readings_of_the_rule_author():
+    clauses = {c.clause_id.removeprefix("TT05:"): c.scope for c in load_packs(REPO_PACKS, ["TT05_2026.json"])[0].clauses}
+    label = "cách hiểu của người dựng luật, chờ CEO duyệt"
+    k3 = clauses["D17_K3_DOC_SUFFIX"]
+    for part in ("(a) trên tờ bìa", "(b) thân tài liệu", "(c) ký hiệu trong đầu trang, chân trang", "(d) ký hiệu khác",
+                 "đúng một khoảng trắng thường", "bìa không có ký hiệu nhận ra được thì bị báo", label):
+        assert part in k3, part
+    k4 = clauses["D17_K4_DRAWING_SET_SYMBOL"]
+    assert "ví dụ" in k4 and "không phải câu quy phạm" in k4 and "nhóm số hiệu" in k4
+    for gone in ("mã ngành", "ký hiệu sản phẩm", "khoảng trắng", "bìa bộ bản vẽ"):
+        assert gone not in k4, gone
+    k5a = clauses["D16_K5A_SYMBOL_CHARSET"]
+    for part in ("(1) chữ «x» thường", "(2) dấu phẩy, «x» và «×» chỉ", "(3) chữ Đ", "(4) các chữ in hoa có dấu khác", label):
+        assert part in k5a, part
+    for key in ("D8_K1C_COMPONENTS", "D8_K1D_COMPONENTS"):
+        assert label in clauses[key] and "(ký hiệu TH" in clauses[key] and "tệp DXF" in clauses[key], key
+    k2 = clauses["D17_K2_CODE_STRUCTURE"]
+    for part in ("ít nhất một nhóm số hiệu", "«-<chữ số>»", "«-T.CC-I.SSS»", "chưa được hỗ trợ", label):
+        assert part in k2, part
+    k2dd = clauses["D17_K2DD_TEXT_DOC_NO_GROUPS"]
+    assert "ĐS" in k2dd and "DS" in k2dd and "chưa khai được" in k2dd and "chưa kiểm chúng" in k2dd
+
+
+def test_k5a_test_cases_include_digit_context_and_nfc():
+    k5a = next(c for c in load_packs(REPO_PACKS, ["TT05_2026.json"])[0].clauses if c.clause_id.endswith("D16_K5A_SYMBOL_CHARSET"))
+    names = [tc["name"] for tc in k5a.test_cases]
+    assert "test_symbol_digit_context_signs" in names and "test_symbol_problems_nfc" in names

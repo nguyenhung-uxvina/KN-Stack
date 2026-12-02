@@ -10,10 +10,10 @@ import re
 
 from hstk.contracts import Clause, Fact
 from hstk.engine import NeedEvidence, RuleContext, Violation, rule
-from hstk.rules.common import sheet_facts, where
+from hstk.rules.common import doc_place, sheet_facts, where
 from hstk.text import nfc
 
-V = "0.2.0"
+V = "0.2.1"
 BODY_TYPES = ("ĐK", "TM", "HS", "TH", "PM")  # text documents that must carry their own symbol in the body
 CITABLE_WITH_GROUPS = {"BV"}  # «<code>.01.02 BV» cites a sub-assembly drawing set anywhere; the BV no_groups
 # clause therefore looks only at the BV cover, never at citations in other documents
@@ -198,10 +198,16 @@ def industry_code_listed(ctx: RuleContext, clause: Clause):
         yield Violation(problem + ".")
 
 
-_AREAS = {"header": " (đầu trang)", "footer": " (chân trang)"}
+_AREAS = ("header", "footer")
 
 
-def _no_groups(symbols: list[Fact], clause: Clause, files: dict[str, Fact]):
+def _at(paras: dict[tuple[str, int], Fact], s: Fact) -> str:
+    """Location of a document symbol: file, part, «đoạn n» and a snippet centred on the symbol."""
+    doc, n = s.locator.document, s.locator.paragraph
+    return doc_place(doc, paras.get((doc, n)), n, s.value["symbol"])
+
+
+def _no_groups(symbols: list[Fact], clause: Clause, files: dict[str, Fact], paras: dict[tuple[str, int], Fact]):
     types = set(clause.params["doc_types"])
     for s in symbols:
         f = files.get(s.locator.document)
@@ -214,10 +220,11 @@ def _no_groups(symbols: list[Fact], clause: Clause, files: dict[str, Fact]):
             v = s.value
             for p in text_doc_symbol_problems(v["code"], v["groups"], v["sep"], v["doc_suffix"],
                                               check="no_groups", expected_suffix=None):
-                yield Violation(f"{s.locator.document}, đoạn {s.locator.paragraph}: {p} (theo {_basis(clause)}).", [s])
+                yield Violation(f"{_at(paras, s)}: {p} (theo {_basis(clause)}).", [s])
 
 
-def _suffix(symbols: list[Fact], area: dict[tuple[str, int], str], clause: Clause, files: dict[str, Fact]):
+def _suffix(symbols: list[Fact], area: dict[tuple[str, int], str], clause: Clause, files: dict[str, Fact],
+            paras: dict[tuple[str, int], Fact]):
     by_doc: dict[str, list[Fact]] = {}
     for s in symbols:
         if s.value["doc_suffix"] != "TT":  # a citation of a TT document is never judged
@@ -231,8 +238,7 @@ def _suffix(symbols: list[Fact], area: dict[tuple[str, int], str], clause: Claus
             expected = kind if role == "cover" or container in _AREAS else None
             for p in text_doc_symbol_problems(v["code"], v["groups"], v["sep"], v["doc_suffix"],
                                               check="suffix", expected_suffix=expected):
-                where_ = f"{doc}, đoạn {s.locator.paragraph}{_AREAS.get(container, '')}"
-                yield Violation(f"{where_}: {p} (theo {_basis(clause)}).", [s])
+                yield Violation(f"{_at(paras, s)}: {p} (theo {_basis(clause)}).", [s])
         if role == "cover" and not symbols:
             yield Violation(f"{doc}: bìa không có ký hiệu dạng <mã ngành>.<ký hiệu sản phẩm> <ký hiệu tài liệu> "
                             f"(theo {_basis(clause)}).", [f])
@@ -265,10 +271,11 @@ def text_doc_symbol_violations(clause: Clause, files: list[Fact], symbols: list[
               if f.quality == "CLEAN" and f.value["doc_type"] != "TT"}  # TT: out of scope
     out = [Violation(f"{f.value['docx']}: không đọc được nên không kiểm được ký hiệu (theo {_basis(clause)}).", [f])
            for f in sorted(files, key=lambda f: f.value["docx"]) if f.quality != "CLEAN" and _in_scope(clause, f)]
+    by_para = {(p.locator.document, p.locator.paragraph): p for p in paras}
     if check == "no_groups":
-        return out + list(_no_groups(symbols, clause, by_doc))
-    area = {(p.locator.document, p.locator.paragraph): p.value["container"] for p in paras}
-    return out + list(_suffix(symbols, area, clause, by_doc))
+        return out + list(_no_groups(symbols, clause, by_doc, by_para))
+    area = {key: p.value["container"] for key, p in by_para.items()}
+    return out + list(_suffix(symbols, area, clause, by_doc, by_para))
 
 
 @rule("TEXT_DOC_SYMBOL", V)

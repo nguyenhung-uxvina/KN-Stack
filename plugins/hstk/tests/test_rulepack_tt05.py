@@ -189,22 +189,17 @@ def test_params_per_clause():
 
 def test_scopes_say_what_the_quotes_support():
     c = _clauses()
-    assert c["TT05:D17_K2_CODE_STRUCTURE"].scope == (
-        "Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm "
-        "số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, tuỳ chọn gạch nối và số phương án. Ngoài câu chữ thông tư, "
-        "luật còn kiểm mã ngành và ký hiệu sản phẩm trong mã hiệu trùng với bản khai của hồ sơ (kiểm nhất quán nội bộ).")
-    assert c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].scope == (
+    k2 = c["TT05:D17_K2_CODE_STRUCTURE"].scope
+    assert k2.startswith("Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm")
+    assert "(kiểm nhất quán nội bộ)" in k2  # the extra consistency check is said to go beyond the circular's words
+    assert c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].scope.startswith(
         "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết.")
-    assert c["TT05:D16_K5A_SYMBOL_CHARSET"].scope == (
-        "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. "
-        "Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân (viết «x» hoặc «×») khi đứng giữa hai chữ số "
-        "trong phần thông số. Chữ Đ được chấp nhận theo ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu "
-        "khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai. Hai điểm sau là cách hiểu của người dựng luật, "
-        "chờ CEO duyệt.")
+    k5a = c["TT05:D16_K5A_SYMBOL_CHARSET"].scope
+    assert k5a.startswith("Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng")
+    assert "ĐC-100-PST" in k5a and "cách hiểu của người dựng luật, chờ CEO duyệt" in k5a
     t, ab = c["TT05:D8_K1C_COMPONENTS"].scope, c["TT05:D8_K1D_COMPONENTS"].scope
-    assert t == ("Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. "
-                 "Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) "
-                 "được tính là có thuyết minh kỹ thuật.")
+    assert t.startswith("Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. ")
+    assert "Điều 17 khoản 3 điểm e" in t
     assert "hướng dẫn sử dụng (bắt buộc)" in ab and "bìa" not in t and "bìa" not in ab
     assert "TH" in ab
     assert "khoảng trắng" not in c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].scope

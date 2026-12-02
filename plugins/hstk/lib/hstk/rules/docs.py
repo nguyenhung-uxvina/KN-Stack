@@ -1,30 +1,24 @@
 """Internal rules for text documents (group D and E1): readable files, codes, terms, covers."""
 from __future__ import annotations
 
+import re
+
 from hstk.contracts import Clause, Fact
 from hstk.engine import RuleContext, Violation, rule
-from hstk.rules.common import absent_patterns_in, code_known, retired_terms_in
+from hstk.rules.common import absent_patterns_in, code_known, doc_place, retired_terms_in
 from hstk.text import nfc
 
-V = "0.2.0"
-CUT = 60
+V = "0.2.1"
 
 
 def _paragraphs(ctx: RuleContext) -> dict[tuple[str, int], Fact]:
     return {(f.locator.document, f.locator.paragraph): f for f in ctx.facts("doc_para")}
 
 
-def _snippet(text: str) -> str:
-    text = " ".join(text.split())
-    return text if len(text) <= CUT else text[:CUT] + "…"
-
-
-def _place(paras: dict, f: Fact) -> str:
-    """«<tài liệu>, đoạn n («60 ký tự đầu»)» for a fact located in a paragraph."""
+def _place(paras: dict, f: Fact, match=None, *, with_doc: bool = True) -> str:
+    """Location of a fact in a paragraph: file, part, «đoạn n» and a snippet centred on the match."""
     doc, n = f.locator.document, f.locator.paragraph
-    para = paras.get((doc, n))
-    tail = f" («{_snippet(para.value['text'])}»)" if para is not None else ""
-    return f"{doc}, đoạn {n}{tail}"
+    return doc_place(doc, paras.get((doc, n)), n, match, with_doc=with_doc)
 
 
 @rule("DOC_READABLE", V)
@@ -47,7 +41,7 @@ def doc_code_in_tree(ctx: RuleContext, clause: Clause):
         code = f.value["code"]
         if not code_known(code, known):
             para = paras.get((f.locator.document, f.locator.paragraph))
-            yield Violation(f"{_place(paras, f)}: ký hiệu {code} không có trong cây sản phẩm.",
+            yield Violation(f"{_place(paras, f, code)}: ký hiệu {code} không có trong cây sản phẩm.",
                             [f] + ([para] if para is not None else []))
 
 
@@ -56,7 +50,7 @@ def doc_retired_term_absent(ctx: RuleContext, clause: Clause):
     paras = _paragraphs(ctx)
     for f in ctx.facts("doc_para"):
         for term in retired_terms_in(f.value["text"], ctx.profile.retired_terms):
-            yield Violation(f"{_place(paras, f)}: còn tên cũ «{term}».", [f])
+            yield Violation(f"{_place(paras, f, term)}: còn tên cũ «{term}».", [f])
 
 
 @rule("DOC_ABSENT_DOC_REF", V)
@@ -64,7 +58,8 @@ def doc_absent_doc_ref(ctx: RuleContext, clause: Clause):
     paras = _paragraphs(ctx)
     for f in ctx.facts("doc_para"):
         for pat in absent_patterns_in(f.value["text"], ctx.profile.absent_document_patterns):
-            yield Violation(f"{_place(paras, f)}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}».", [f])
+            where = _place(paras, f, re.compile(nfc(pat), re.IGNORECASE))
+            yield Violation(f"{where}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}».", [f])
 
 
 def _key(f: Fact) -> tuple[str, str]:
@@ -92,7 +87,7 @@ def cover_symbol_violations(files: list[Fact], symbols: dict[str, list[Fact]],
             distinct.setdefault(_key(s), []).append(s)
         if len(distinct) > 1:
             parts = "; ".join(
-                f"«{_label(group[0])}» ở " + ", ".join(f"đoạn {s.locator.paragraph}" for s in group)
+                f"«{_label(group[0])}» ở " + "; ".join(_place(paras, s, _label(s), with_doc=False) for s in group)
                 for group in distinct.values())
             out.append(Violation(f"{doc}: các ký hiệu trên bìa không giống nhau: {parts}.", mine))
             continue
@@ -106,9 +101,9 @@ def cover_symbol_violations(files: list[Fact], symbols: dict[str, list[Fact]],
         if key in body_keys:
             continue
         own = [s for s in body_symbols if _key(s)[1] == nfc(doc_type).casefold()]
-        found = ", ".join(f"«{_label(s)}» ({_place(paras, s)})" for s in own) or "thân không ghi ký hiệu của chính nó"
+        found = ", ".join(f"«{_label(s)}» ({_place(paras, s, _label(s))})" for s in own)             or "thân không ghi ký hiệu của chính nó"
         out.append(Violation(
-            f"{_place(paras, group[0])}: ký hiệu trên bìa «{_label(group[0])}» không có trong thân tài liệu; "
+            f"{_place(paras, group[0], _label(group[0]))}: ký hiệu trên bìa «{_label(group[0])}» không có trong thân tài liệu; "
             f"trong thân: {found}.", group + own))
     return out
 

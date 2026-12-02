@@ -11,7 +11,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) được tính là có thuyết minh kỹ thuật.",
+      "scope": "Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. Hai điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH, suy từ Điều 17 khoản 3 điểm e) được tính là có thuyết minh kỹ thuật; (2) «bản vẽ sản phẩm» được tính là có khi có ít nhất một tệp DXF của tờ bản vẽ (không tính tài liệu tham khảo).",
       "check_kind": "MACHINE",
       "rule_id": "DOSSIER_COMPONENTS",
       "severity": "BLOCKER",
@@ -50,6 +50,16 @@
           "name": "test_components_run_without_any_document",
           "expected": "FAIL",
           "description": "Không khai tài liệu nào: báo thiếu, không phải thiếu bằng chứng"
+        },
+        {
+          "name": "test_reference_dxf_is_not_a_product_drawing",
+          "expected": "FAIL",
+          "description": "Chỉ có DXF tài liệu tham khảo: không tính là có bản vẽ sản phẩm"
+        },
+        {
+          "name": "test_components_unreadable_dk_is_reported_as_declared_but_unreadable",
+          "expected": "FAIL",
+          "description": "Tài liệu có khai nhưng không đọc được: báo «có khai nhưng không đọc được», không báo thiếu"
         }
       ],
       "approval_status": "PENDING",
@@ -63,7 +73,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Bộ tài liệu dấu A, B có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật, thuyết minh kỹ thuật và hướng dẫn sử dụng (bắt buộc). Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) được tính là có cả thuyết minh kỹ thuật và hướng dẫn sử dụng.",
+      "scope": "Bộ tài liệu dấu A, B có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật, thuyết minh kỹ thuật và hướng dẫn sử dụng (bắt buộc). Hai điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH, suy từ Điều 17 khoản 3 điểm e) được tính là có cả thuyết minh kỹ thuật và hướng dẫn sử dụng; (2) «bản vẽ sản phẩm» được tính là có khi có ít nhất một tệp DXF của tờ bản vẽ (không tính tài liệu tham khảo).",
       "check_kind": "MACHINE",
       "rule_id": "DOSSIER_COMPONENTS",
       "severity": "BLOCKER",
@@ -102,6 +112,11 @@
           "name": "test_components_mark_a_th_replaces_hs",
           "expected": "PASS",
           "description": "Tài liệu gộp thuyết minh và hướng dẫn thay được hướng dẫn sử dụng"
+        },
+        {
+          "name": "test_components_missing_pure_declared_but_unreadable",
+          "expected": "FAIL",
+          "description": "Thành phần có khai nhưng không đọc được không bị báo là thiếu"
         }
       ],
       "approval_status": "PENDING",
@@ -115,7 +130,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân (viết «x» hoặc «×») khi đứng giữa hai chữ số trong phần thông số. Chữ Đ được chấp nhận theo ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai. Hai điểm sau là cách hiểu của người dựng luật, chờ CEO duyệt.",
+      "scope": "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng (khoản 5 điểm a). Bốn điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) chữ «x» thường được chấp nhận thay dấu nhân «×»; (2) dấu phẩy, «x» và «×» chỉ được chấp nhận khi đứng giữa hai chữ số (phần thông số, theo điểm d); (3) chữ Đ được chấp nhận, theo ví dụ ĐC-100-PST của chính thông tư; (4) các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai.",
       "check_kind": "MACHINE",
       "rule_id": "PRODUCT_SYMBOL_FORMAT",
       "severity": "BLOCKER",
@@ -142,6 +157,16 @@
           "name": "test_symbol_charset_accepts_decimal_and_multiply",
           "expected": "PASS",
           "description": "Dấu phẩy và dấu nhân trong phần thông số được chấp nhận"
+        },
+        {
+          "name": "test_symbol_digit_context_signs",
+          "expected": "FAIL",
+          "description": "Dấu phẩy, «x», «×» ngoài vị trí giữa hai chữ số bị coi là sai"
+        },
+        {
+          "name": "test_symbol_problems_nfc",
+          "expected": "PASS",
+          "description": "Ký hiệu viết ở dạng Unicode khác (NFD) được chuẩn hoá trước khi kiểm"
         },
         {
           "name": "test_symbol_charset_rejects_accented_capitals",
@@ -204,7 +229,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, tuỳ chọn gạch nối và số phương án. Ngoài câu chữ thông tư, luật còn kiểm mã ngành và ký hiệu sản phẩm trong mã hiệu trùng với bản khai của hồ sơ (kiểm nhất quán nội bộ).",
+      "scope": "Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, và có thể có gạch nối cùng số phương án ở cuối. Ngoài câu chữ thông tư, luật còn kiểm mã ngành và ký hiệu sản phẩm trong mã hiệu trùng với bản khai của hồ sơ (kiểm nhất quán nội bộ). Ba điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) phải có ít nhất một nhóm số hiệu sau ký hiệu sản phẩm; (2) hậu tố duy nhất được chấp nhận là «-<chữ số>» ở cuối mã hiệu; (3) các phần mở rộng của cấu trúc ở khoản 4 (dạng «-T.CC-I.SSS») chưa được hỗ trợ: mã hiệu mang chúng bị báo là sai.",
       "check_kind": "MACHINE",
       "rule_id": "DESIGN_CODE_STRUCTURE",
       "severity": "BLOCKER",
@@ -229,6 +254,11 @@
           "name": "test_code_structure_variant_clean",
           "expected": "PASS",
           "description": "Ký hiệu có số phương án đúng dạng"
+        },
+        {
+          "name": "test_code_structure_extended_parts_and_missing_groups_are_reported",
+          "expected": "FAIL",
+          "description": "Không có nhóm số hiệu, hoặc mang phần mở rộng «-T.CC-I.SSS» chưa hỗ trợ"
         }
       ],
       "approval_status": "PENDING",
@@ -242,7 +272,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết.",
+      "scope": "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết. Tài liệu loại ĐS (điều kiện kỹ thuật sửa chữa) và DS (hướng dẫn sửa chữa) chưa khai được trong bản khai hồ sơ (loại tài liệu khai chỉ gồm BV, ĐK, TM, HS, TH, PM, TT) nên luật này chưa kiểm chúng.",
       "check_kind": "MACHINE",
       "rule_id": "TEXT_DOC_SYMBOL",
       "severity": "BLOCKER",
@@ -274,6 +304,11 @@
           "description": "Tài liệu bằng chữ mang nhóm số hiệu"
         },
         {
+          "name": "test_text_doc_symbol_unreadable_is_a_violation_not_a_silent_pass",
+          "expected": "FAIL",
+          "description": "Tài liệu đã khai mà không đọc được thì bị báo, luật không đạt âm thầm"
+        },
+        {
           "name": "test_text_doc_symbol_tt_exempt",
           "expected": "PASS",
           "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
@@ -290,7 +325,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Ký hiệu của bìa bộ bản vẽ sản phẩm không mang nhóm số hiệu: đúng mã ngành, ký hiệu sản phẩm, một khoảng trắng và «BV». Căn cứ là ví dụ minh hoạ trong khoản 4 («Bản vẽ sản phẩm: 10.SPL-30 BV»), không phải câu quy phạm riêng.",
+      "scope": "Trên tờ bìa của «Bản vẽ sản phẩm» (loại BV), ký hiệu nhận ra được không mang nhóm số hiệu. Căn cứ là ví dụ minh hoạ trong khoản 4 («Bản vẽ sản phẩm: 10.SPL-30 BV»), không phải câu quy phạm riêng; việc rút ra từ ví dụ đó là cách hiểu của người dựng luật, chờ CEO duyệt.",
       "check_kind": "MACHINE",
       "rule_id": "TEXT_DOC_SYMBOL",
       "severity": "BLOCKER",
@@ -318,6 +353,11 @@
           "description": "Bìa bộ bản vẽ ghi nhóm số hiệu"
         },
         {
+          "name": "test_text_doc_symbol_unreadable_bv_cover_fails_k4_k3_and_k2dd",
+          "expected": "FAIL",
+          "description": "Bìa BV đã khai mà không đọc được thì bị báo"
+        },
+        {
           "name": "test_text_doc_symbol_tt_exempt",
           "expected": "PASS",
           "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
@@ -334,7 +374,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Hai chữ cái cuối của ký hiệu tài liệu đúng loại tài liệu khai trong bản khai (BV, ĐK, TM, HS, TH, PM) và cách mã hiệu đúng một khoảng trắng.",
+      "scope": "Kiểm ký hiệu của tài liệu bằng chữ thuộc các loại BV, ĐK, TM, HS, TH, PM khai trong bản khai (loại TT bị bỏ qua). Căn cứ: khoản 3, ký hiệu tài liệu là nhóm ký tự đặt sau mã hiệu và cách mã hiệu một khoảng trống. Bốn việc: (a) trên tờ bìa, mọi ký hiệu mang đúng ký hiệu tài liệu của chính bìa đó (loại khai trong bản khai) và cách mã hiệu đúng một khoảng trắng thường; bìa không có ký hiệu nhận ra được thì bị báo; (b) thân tài liệu loại ĐK, TM, HS, TH, PM ghi ký hiệu của chính nó ít nhất một lần; (c) ký hiệu trong đầu trang, chân trang của thân mang đúng loại của thân đó; (d) ký hiệu khác trong nội dung thân là dẫn chiếu tài liệu khác: chỉ kiểm dấu cách, không kiểm loại. Các điểm (b), (c), (d) và cách hiểu «đúng một khoảng trắng thường» (thông tư chỉ nói «một khoảng trống tương ứng chiều rộng một ký tự») là cách hiểu của người dựng luật, chờ CEO duyệt.",
       "check_kind": "MACHINE",
       "rule_id": "TEXT_DOC_SYMBOL",
       "severity": "BLOCKER",
@@ -357,6 +397,21 @@
           "name": "test_text_doc_symbol",
           "expected": "FAIL",
           "description": "Loại tài liệu ghi sai hoặc cách hai khoảng trắng"
+        },
+        {
+          "name": "test_cover_without_any_symbol_fails_k3",
+          "expected": "FAIL",
+          "description": "Bìa không có ký hiệu nhận ra được"
+        },
+        {
+          "name": "test_k3_flags_a_tab_between_code_and_document_type",
+          "expected": "FAIL",
+          "description": "Dấu tab giữa mã hiệu và loại tài liệu"
+        },
+        {
+          "name": "test_text_doc_symbol_unreadable_is_a_violation_not_a_silent_pass",
+          "expected": "FAIL",
+          "description": "Tài liệu đã khai mà không đọc được thì bị báo, luật không đạt âm thầm"
         },
         {
           "name": "test_text_doc_symbol_tt_exempt",

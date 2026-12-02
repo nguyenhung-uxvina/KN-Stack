@@ -16,7 +16,7 @@ from hstk.contracts import Fact, Locator
 from hstk.extract.errors import describe
 from hstk.text import nfc
 
-EXTRACTOR = "docx_doc@0.2.0"
+EXTRACTOR = "docx_doc@0.2.1"
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
@@ -24,7 +24,7 @@ _SUFFIXES = "BV|ĐK|ĐS|TM|HS|TH|DS|PM|TT"
 _PART_NAME = re.compile(r"^word/(header|footer)\d*\.xml$")
 
 _P, _TBL, _TXBX_CONTENT = _W + "p", _W + "tbl", _W + "txbxContent"
-_SPACE_TAGS = {_W + "tab", _W + "br", _W + "cr"}
+_SPACE_TAGS = {_W + "br", _W + "cr"}  # a line break reads as one space; w:tab is a tab (see _collect)
 
 
 def _fact(kind: str, doc: str, key: str, value: dict, paragraph: int | None = None,
@@ -84,7 +84,7 @@ _SKIP = {_W + x for x in ("del", "moveFrom", "pPr", "rPr", "tblPr", "tblGrid", "
 class ParagraphRef:
     """One numbered paragraph: its element, the zip member holding it, and its text segments.
 
-    segments are (text, w:t element or None) in reading order; None marks a space made by a tab or a break."""
+    segments are (text, w:t element or None) in reading order; None marks a tab or a space made by a break."""
 
     def __init__(self, n: int, member: str, element: ET.Element, segments: list[tuple[str, ET.Element | None]]):
         self.n, self.member, self.element, self.segments = n, member, element, segments
@@ -142,6 +142,8 @@ class _Reader:
                 boxes.append(child)
             elif tag == _W + "t":
                 pieces.append((child.text or "", child))
+            elif tag == _W + "tab":
+                pieces.append((chr(9), None))  # a tab stays a tab so that the symbol separator check can see it
             elif tag in _SPACE_TAGS:
                 pieces.append((" ", None))
             elif tag == _W + "noBreakHyphen":

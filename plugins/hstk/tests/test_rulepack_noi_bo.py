@@ -201,3 +201,10 @@ def test_doc_clauses_in_pack():
     assert "ký hiệu ghi trong hình, ảnh chụp" in human["NOI_BO_WX:HUMAN_D1"].scope
     assert human["NOI_BO_WX:HUMAN_D2"].scope == "D2: Tên gọi trong tài liệu trùng tên trên bản vẽ"
     assert "tên sản phẩm, tên tài liệu trên bìa đúng" in human["NOI_BO_WX:HUMAN_E1"].scope
+
+
+def test_sheet_ref_scope_says_when_m_is_compared_with_the_tree():
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    c = {x.clause_id: x for x in pack.clauses}["NOI_BO_WX:SHEET_REF_IN_RANGE"]
+    assert "đứng trong 40 ký tự trước «tờ n/m»" in c.scope and "mã hiệu đó có trong cây" in c.scope
+    assert "chỉ kiểm n không vượt m" in c.scope
