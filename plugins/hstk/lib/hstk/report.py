@@ -26,12 +26,26 @@ class Counts:
     pending_human: int = 0
     human_done: int = 0
     human_failed: int = 0
+    pending_source: int = 0
 
 
 def _checks_by_open_clause(result: AuditResult, checks: list[HumanCheck] | None) -> dict[str, HumanCheck]:
     """Recorded checks whose clause is among the human items of this run (the others no longer apply)."""
     ids = {h.clause_id for h in result.human_items}
     return {c.clause_id: c for c in checks or [] if c.clause_id in ids}
+
+
+_UNVERIFIED_PREFIXES = ("CHƯA ĐỐI CHIẾU", "LỆCH")
+
+
+def source_unverified(c) -> bool:
+    return not c.source_verified or c.source_verified.startswith(_UNVERIFIED_PREFIXES)
+
+
+def pending_source_clauses(packs: list[RulePack], mark: str) -> list:
+    """Clauses of source-verified packs that apply to the mark and whose source is not yet verified."""
+    return [c for p in packs if p.requires_source_verification for c in p.clauses
+            if mark in c.applies_to_marks and source_unverified(c)]
 
 
 def counts(result: AuditResult, packs: list[RulePack], mark: str,
@@ -56,6 +70,7 @@ def counts(result: AuditResult, packs: list[RulePack], mark: str,
         need_evidence=sum(1 for f in result.findings if f.state == SafeState.NEEDS_EVIDENCE),
         pending_machine=pending(CheckKind.MACHINE),
         pending_human=pending(CheckKind.HUMAN),
+        pending_source=len(pending_source_clauses(packs, mark)),
     )
 
 
@@ -69,13 +84,15 @@ def summary_lines(c: Counts) -> list[str]:
         f" · Thiếu dữ kiện: {c.need_evidence}"
         f" · Luật máy chưa duyệt: {c.pending_machine}"
         f" · Mục kiểm có người chưa duyệt: {c.pending_human}"
+        + (f" · Điều khoản chờ đối chiếu nguồn: {c.pending_source}" if c.pending_source else "")
     ]
 
 
 def banner(c: Counts, clauses_run: int) -> str | None:
     if clauses_run == 0 and c.pending_machine > 0:
+        source = f"; {c.pending_source} điều khoản chờ đối chiếu nguồn" if c.pending_source else ""
         return (f"CHƯA CÓ LUẬT NÀO CHẠY — {c.pending_machine} luật máy và {c.pending_human} mục kiểm có người "
-                "chưa được duyệt. Kết quả dưới đây không nói lên hồ sơ đạt hay không.")
+                f"chưa được duyệt{source}. Kết quả dưới đây không nói lên hồ sơ đạt hay không.")
     return None
 
 
@@ -118,10 +135,10 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
-def _table(findings: list[Finding]) -> list[str]:
-    rows = ["| Mức | Tờ/tài liệu | Điều khoản | Nội dung | Mã phát hiện |", "|---|---|---|---|---|"]
+def _table(findings: list[Finding], basis: dict[str, str]) -> list[str]:
+    rows = ["| Mức | Tờ/tài liệu | Điều khoản | Căn cứ | Nội dung | Mã phát hiện |", "|---|---|---|---|---|---|"]
     for f in sorted(findings, key=_sort_key):
-        rows.append(f"| {f.severity.value} | {_cell(_where(f))} | {f.clause_id} | "
+        rows.append(f"| {f.severity.value} | {_cell(_where(f))} | {f.clause_id} | {_cell(basis.get(f.clause_id, ''))} | "
                     f"{_cell(f.message)} | {f.finding_id} |")
     return rows
 
@@ -140,17 +157,20 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
     for p in packs:
         machine = [x for x in p.clauses if x.check_kind == CheckKind.MACHINE]
         ok = sum(1 for x in machine if x.approval_status == ApprovalStatus.APPROVED)
-        out.append(f"| Gói luật | {p.pack_id} edition {p.edition} (luật máy đã duyệt {ok}/{len(machine)}) |")
+        sources = (f"; nguồn đã đối chiếu {sum(1 for x in p.clauses if not source_unverified(x))}/{len(p.clauses)}"
+                   if p.requires_source_verification else "")
+        out.append(f"| Gói luật | {p.pack_id} edition {p.edition} (luật máy đã duyệt {ok}/{len(machine)}{sources}) |")
     out += ["", *summary_lines(c)]
     if (n := pending_note(c, result.clauses_run)):
         out += ["", n]
     out.append("")
 
+    basis = {x.clause_id: x.source_ref or "" for p in packs for x in p.clauses}
     fails = [f for f in result.findings if f.result == Result.FAIL]
     open_fails = [f for f in fails if not f.waived]
     waived = [f for f in fails if f.waived]
     out += ["## Phát hiện của luật máy còn mở", ""]
-    out += _table(open_fails) if open_fails else ["Không có."]
+    out += _table(open_fails, basis) if open_fails else ["Không có."]
 
     other = [f for f in result.findings
              if f.state in (SafeState.NEEDS_EVIDENCE, SafeState.NEEDS_RULE_REVIEW)]
@@ -166,10 +186,15 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
     out += ["", "## Mục kiểm có người: không đạt", ""]
     out += [_checked(c) for c in failed] or ["Không có."]
     out += ["", "## Thiếu dữ kiện hoặc cần xem lại luật", ""]
-    out += _table(other) if other else ["Không có."]
+    out += _table(other, basis) if other else ["Không có."]
 
     out += ["", "## Mục kiểm có người còn mở", ""]
     out += [f"- {h.clause_id} — {h.scope}" for h in result.human_items if h.clause_id not in done] or ["Không có."]
+
+    out += ["", "## Điều khoản chờ đối chiếu nguồn", "",
+            "Điều khoản của gói đang bật có trích dẫn chưa đối chiếu với văn bản gốc; chưa được duyệt để chạy:", ""]
+    out += [f"- {x.clause_id} — {_cell(x.source_ref or '')} — trang {x.source_page} — {_cell(x.source_verified)}"
+            for x in pending_source_clauses(packs, profile.mark)] or ["Không có."]
 
     out += ["", "## Mục kiểm có người đã kiểm: đạt", ""]
     out += [_checked(c) for c in passed] or ["Không có."]

@@ -23,8 +23,8 @@ import build_noi_bo_pack  # noqa: E402
 import build_tt05_pack  # noqa: E402
 import packgen  # noqa: E402
 
-# Task 6 writes tests/test_rules_tt05.py that defines the test_cases named by this pack, then empties this set.
-PACKS_WITH_PENDING_TESTS = {"TT05_2026"}
+# Packs whose test_cases name tests that do not exist yet (none since tests/test_rules_tt05.py defines them).
+PACKS_WITH_PENDING_TESTS: set[str] = set()
 
 MACHINE_IDS = [
     "TT05:D8_K1C_COMPONENTS", "TT05:D8_K1D_COMPONENTS", "TT05:D16_K5A_SYMBOL_CHARSET",
@@ -627,8 +627,8 @@ def test_every_test_case_names_an_existing_test():
     assert missing == []
 
 
-def test_pending_tests_allow_list_is_only_tt05_and_names_are_unique_per_clause():
-    assert PACKS_WITH_PENDING_TESTS == {"TT05_2026"}  # Task 6 must empty it
+def test_pending_tests_allow_list_is_empty_and_names_are_unique_per_clause():
+    assert PACKS_WITH_PENDING_TESTS == set()
     for c in _pack().clauses:
         names = [tc["name"] for tc in c.test_cases]
         assert len(names) == len(set(names)), c.clause_id
