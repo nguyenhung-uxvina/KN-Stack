@@ -5,8 +5,10 @@ from pathlib import Path
 
 from hstk.contracts import Fact
 from hstk.extract.bom import extract_bom
+from hstk.extract.combined import extract_combined
 from hstk.extract.dxf_sheet import extract_sheet
 from hstk.extract.inventory import discover_sheets, extract_inventory
+from hstk.extract.pdf import extract_pdf_pages
 from hstk.extract.tree import extract_tree
 
 
@@ -21,4 +23,6 @@ def extract_all(profile) -> list[Fact]:
             facts.extend(extract_sheet(profile, root / sf.dxf, n))
             if n in bom_sheets:
                 facts.extend(extract_bom(profile, root / sf.dxf, n))
+    facts.extend(extract_pdf_pages(profile))
+    facts.extend(extract_combined(profile))
     return sorted(facts, key=lambda f: f.fact_id)

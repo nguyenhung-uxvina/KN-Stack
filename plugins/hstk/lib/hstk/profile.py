@@ -36,6 +36,7 @@ class CombinedSet(BaseModel):
     cell_dx: float
     cell_dy: float
     columns: int
+    cell_y_margin: float = 0.0  # cell n spans y in [oy - margin, oy + cell_dy - margin)
 
     def origin(self, n: int) -> tuple[float, float]:
         """Origin of cell n (1-based): (dx*((n-1)%columns), -dy*((n-1)//columns))."""

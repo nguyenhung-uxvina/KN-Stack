@@ -24,7 +24,7 @@ Mỗi hồ sơ có một bản khai khuôn. Mọi giá trị riêng của hồ s
 | tree_json | JSON cây sản phẩm, tính từ root (hoặc null) | cay.json | Công cụ dò, CEO duyệt |
 | tree_schema | Sơ đồ JSON cây sản phẩm; hiện chỉ có wx_v1 | wx_v1 | Công cụ |
 | bom_table_y_range | Khoảng y tương đối (0..1, tính từ mép dưới khung) của vùng bảng trên tờ bảng kê; null = không trích bảng | [0.30, 0.90] | CEO |
-| combined | Bộ gộp: dxf, pdf, dwg, cell_dx, cell_dy, columns (hoặc null) | cell_dx 14000, columns 10 | Trợ lý |
+| combined | Bộ gộp: dxf, pdf, dwg, cell_dx, cell_dy, columns, cell_y_margin (độ lệch dọc của ô, mặc định 0) (hoặc null) | cell_dx 14000, columns 10 | Trợ lý |
 | text_heights | Cỡ chữ mm trên giấy và danh sách cỡ cho phép | allowed [2.5, 3.5, 5.0] | CEO |
 | line_styles | Layer, kiểu nét, độ dài đoạn nét (mm) | KHUAT, DASHED, 3.0 | CEO |
 | retired_terms | Tên gọi đã đổi, không được còn xuất hiện | ["Tên cũ"] | CEO |

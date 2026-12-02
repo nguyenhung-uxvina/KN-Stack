@@ -173,8 +173,10 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
 
     by_layer: dict[str, Counter] = {}
     counts: Counter[str] = Counter()
+    with_extent = 0
     for e in msp:
         counts[e.dxftype()] += 1
+        with_extent += bool(bbox.extents([e]).has_data)
         if e.dxftype() in _LINE_TYPES:
             lt = e.dxf.linetype
             if lt.upper() == "BYLAYER":
@@ -186,5 +188,5 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
             "layer": layer, "linetype": lt, "dash_mm": _dash_mm(doc, lt, scale, upm),
             "count": sum(by_layer[layer].values())}))
     facts.append(_fact("entity_count", doc_id, sheet, "entity_count",
-                       {"total": sum(counts.values()), "by_type": dict(sorted(counts.items()))}))
+                       {"total": sum(counts.values()), "with_extent": with_extent, "by_type": dict(sorted(counts.items()))}))
     return facts
