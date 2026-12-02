@@ -63,3 +63,11 @@ Khoá gốc: `danh_muc_bang_ke` (có thể null), `don_vi_co_bang_ke[]` (bắt b
      {"slot": 1, "ma": "99.XX-00.00.01", "ten_to": "Cum gia 1", "kho_giay": "A3", "to": 1, "tong_so_to": 3}]}}],
  "ban_ve_chi_tiet_rieng": []}
 ```
+
+## Bộ đọc Word đọc gì và không đọc gì
+
+- Đọc: thân `word/document.xml` (đoạn, bảng, ô, khung chữ, vùng điều khiển nội dung), rồi `header*.xml`, `footer*.xml`. Mỗi đoạn có `part` (body, table, textbox, header, footer) và `container` (body, header, footer: nơi đoạn thực sự nằm, kể cả khi nằm trong khung chữ hay bảng của đầu trang).
+- Không đọc: chú thích cuối trang (footnote), chú thích cuối tài liệu (endnote), ghi chú (comment), chữ trong SmartArt hoặc biểu đồ, chữ WordArt; chữ đã xóa theo dõi thay đổi; phần `mc:Fallback`.
+- `doc_symbol.symbol` giữ nguyên dấu cách gốc giữa mã và hai chữ cái cuối (có thể là dấu cách không ngắt); bên dùng so sánh `code` và `doc_suffix`, không so chuỗi `symbol`.
+- `doc_file.pdf_error` có giá trị khi tệp PDF tồn tại nhưng không mở được, để phân biệt với «không đếm trang».
+

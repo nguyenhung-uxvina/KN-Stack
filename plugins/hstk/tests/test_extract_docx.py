@@ -1,4 +1,5 @@
 import zipfile
+from pathlib import Path
 
 
 from hstk.extract import extract_all
@@ -146,7 +147,7 @@ def test_doc_file_fact_clean(tmp_path):
     (f,) = _facts(profile, "ĐK", "body", "doc_file")
     assert f.fact_id == "doc_file:tai_lieu/dkkt.docx:ĐK:body" and f.quality == "CLEAN"
     assert f.value == {"doc_type": "ĐK", "role": "body", "docx": "tai_lieu/dkkt.docx", "pdf": None,
-                       "pdf_pages": None, "paragraphs": 2, "exists": True, "pdf_exists": None}
+                       "pdf_pages": None, "paragraphs": 2, "exists": True, "pdf_exists": None, "pdf_error": None}
 
 
 def test_missing_pdf_pages_none(tmp_path):
@@ -318,3 +319,107 @@ def test_block_level_content_control_walked(tmp_path):
     profile, entry = _custom(tmp_path, body)
     got = [f.value["text"] for f in _run(profile, entry) if f.kind == "doc_para"]
     assert got == ["trước", "trong sdt", "sau"]
+
+
+def _texts(profile, entry):
+    return [f.value["text"] for f in _run(profile, entry) if f.kind == "doc_para"]
+
+
+def test_row_level_and_cell_level_content_controls(tmp_path):
+    tc = "<w:tc>" + _p(_t("ô A")) + "</w:tc>"
+    body = ("<w:tbl><w:sdt><w:sdtContent><w:tr>" + tc + "</w:tr></w:sdtContent></w:sdt>"
+            "<w:tr><w:sdt><w:sdtContent><w:tc>" + _p(_t("ô B")) + "</w:tc></w:sdtContent></w:sdt></w:tr>"
+            "<w:ins><w:tr><w:tc>" + _p(_t("ô C")) + "</w:tc></w:tr></w:ins></w:tbl>")
+    profile, entry = _custom(tmp_path, body)
+    got = [(f.value["text"], f.value["part"]) for f in _run(profile, entry) if f.kind == "doc_para"]
+    assert got == [("ô A", "table"), ("ô B", "table"), ("ô C", "table")]
+
+
+def test_unknown_containers_are_transparent(tmp_path):
+    body = ("<w:customXml>" + _p(_t("trong customXml")) + "</w:customXml>"
+            "<w:smartTag>" + _p(_t("trong smartTag")) + "</w:smartTag>"
+            "<w:moveTo>" + _p(_t("chuyển đến")) + "</w:moveTo>"
+            "<w:moveFrom>" + _p(_t("chuyển đi")) + "</w:moveFrom>"
+            "<w:del>" + _p(_t("đã xóa")) + "</w:del>")
+    profile, entry = _custom(tmp_path, body)
+    assert _texts(profile, entry) == ["trong customXml", "trong smartTag", "chuyển đến"]
+
+
+def test_block_level_alternate_content_choice_only(tmp_path):
+    body = ("<mc:AlternateContent><mc:Choice Requires=\"wps\">" + _p(_t("CHOICE")) + "</mc:Choice>"
+            "<mc:Fallback>" + _p(_t("FALLBACK")) + "</mc:Fallback></mc:AlternateContent>")
+    profile, entry = _custom(tmp_path, body)
+    assert _texts(profile, entry) == ["CHOICE"]
+
+
+def test_nested_fallback_skipped(tmp_path):
+    body = ("<w:customXml><mc:AlternateContent><mc:Choice Requires=\"x\"><w:customXml>" + _p(_t("tốt"))
+            + "</w:customXml></mc:Choice><mc:Fallback><w:customXml><w:customXml>" + _p(_t("xấu"))
+            + "</w:customXml></w:customXml></mc:Fallback></mc:AlternateContent></w:customXml>")
+    profile, entry = _custom(tmp_path, body)
+    assert _texts(profile, entry) == ["tốt"]
+
+
+def test_property_elements_not_entered(tmp_path):
+    body = ("<w:tbl><w:tblPr><w:tblCaption/></w:tblPr><w:tblGrid><w:gridCol/></w:tblGrid><w:tr><w:trPr/>"
+            "<w:tc><w:tcPr>" + _p(_t("TCPR")) + "</w:tcPr>" + _p(_t("ô")) + "</w:tc></w:tr></w:tbl>"
+            "<w:sectPr>" + _p(_t("SECT")) + "</w:sectPr>")
+    profile, entry = _custom(tmp_path, body)
+    assert _texts(profile, entry) == ["ô"]
+
+
+def test_symbol_left_boundary(tmp_path):
+    body = "".join(_p(_t(t)) for t in ("199.XX-00 ĐK", "A99.XX-00 TM", "2099.XX-00 ĐK", "(99.XX-00 ĐK)",
+                                       "Số:99.XX-00 ĐK", "đ99.XX-00 ĐK"))
+    profile, entry = _custom(tmp_path, body)
+    got = {f.locator.paragraph: f.value["symbol"] for f in _run(profile, entry) if f.kind == "doc_symbol"}
+    assert got == {3: "99.XX-00 ĐK", 4: "99.XX-00 ĐK"}
+
+
+def test_probe_oserror_never_raises(tmp_path, monkeypatch):
+    profile = make_fake_dossier(tmp_path, with_docs=True, docs_with_pdf=True)
+    entry = _entry(profile, "ĐK", "body")
+
+    def deny(self):
+        raise PermissionError(f"denied {self}")
+    monkeypatch.setattr(Path, "is_file", deny)
+    (f,) = extract_document(profile, entry)
+    assert f.kind == "doc_file" and f.quality == "UNREADABLE" and f.value["exists"] is False
+    assert "PermissionError" in f.value["error"] and str(tmp_path) not in f.value["error"]
+    from hstk.extract.docx_doc import unreadable_file
+    g = unreadable_file(profile, entry, RuntimeError("x"))
+    assert g.quality == "UNREADABLE"
+
+
+def test_unreadable_pdf_has_pdf_error(tmp_path):
+    profile = make_fake_dossier(tmp_path, with_docs=True, docs_with_pdf=True)
+    (f,) = _facts(profile, "ĐK", "body", "doc_file")
+    assert f.value["pdf_error"] is None and f.value["pdf_pages"] == 2
+    (tmp_path / "tai_lieu" / "dkkt.pdf").write_bytes(b"not a pdf")
+    (g,) = _facts(profile, "ĐK", "body", "doc_file")
+    assert g.value["pdf_pages"] is None and g.value["pdf_exists"] is True and g.quality == "CLEAN"
+    assert g.value["pdf_error"] and str(tmp_path) not in g.value["pdf_error"]
+    (tmp_path / "tai_lieu" / "dkkt.pdf").unlink()
+    (h,) = _facts(profile, "ĐK", "body", "doc_file")
+    assert h.value["pdf_error"] is None
+
+
+def test_container_attribution(tmp_path):
+    box = ("<w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent>"
+           + _p(_t("khung đầu trang")) + "</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic>"
+           "</wp:inline></w:drawing></w:r>")
+    parts = {"word/header1.xml": f"<w:hdr {_NS}>{_p(box)}<w:tbl><w:tr><w:tc>{_p(_t('ô đầu'))}</w:tc></w:tr></w:tbl></w:hdr>",
+             "word/footer1.xml": f"<w:ftr {_NS}>{_p(_t('chân'))}</w:ftr>"}
+    body = _p(_t("thân")) + "<w:tbl><w:tr><w:tc>" + _p(_t("ô thân")) + "</w:tc></w:tr></w:tbl>"
+    profile, entry = _custom(tmp_path, body, parts)
+    got = [(f.value["text"], f.value["part"], f.value["container"]) for f in _run(profile, entry)
+           if f.kind == "doc_para"]
+    assert got == [("thân", "body", "body"), ("ô thân", "table", "body"),
+                   ("khung đầu trang", "textbox", "header"), ("ô đầu", "header", "header"),
+                   ("chân", "footer", "footer")]
+
+
+def test_container_for_textbox_in_body(tmp_path):
+    profile = make_fake_dossier(tmp_path, with_docs=True)
+    box = [f for f in _paras(profile, "BV", "cover") if f.value["part"] == "textbox"][0]
+    assert box.value["container"] == "body"

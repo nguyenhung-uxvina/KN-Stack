@@ -23,9 +23,7 @@ _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 _SUFFIXES = "BV|ĐK|ĐS|TM|HS|TH|DS|PM|TT"
 _PART_NAME = re.compile(r"^word/(header|footer)\d*\.xml$")
 
-_P, _TBL, _TR, _TC = _W + "p", _W + "tbl", _W + "tr", _W + "tc"
-_SDT, _SDT_CONTENT, _INS = _W + "sdt", _W + "sdtContent", _W + "ins"
-_TXBX_CONTENT, _DEL, _FALLBACK = _W + "txbxContent", _W + "del", _MC + "Fallback"
+_P, _TBL, _TXBX_CONTENT = _W + "p", _W + "tbl", _W + "txbxContent"
 _SPACE_TAGS = {_W + "tab", _W + "br", _W + "cr"}
 
 
@@ -36,56 +34,75 @@ def _fact(kind: str, doc: str, key: str, value: dict, paragraph: int | None = No
 
 
 def file_fact(entry, *, exists: bool, pdf_exists: bool | None, pdf_pages: int | None,
-              paragraphs: int, error: str | None = None) -> Fact:
+              paragraphs: int, error: str | None = None, pdf_error: str | None = None) -> Fact:
     value = {"doc_type": entry.doc_type, "role": entry.role, "docx": entry.docx, "pdf": entry.pdf,
-             "pdf_pages": pdf_pages, "paragraphs": paragraphs, "exists": exists, "pdf_exists": pdf_exists}
+             "pdf_pages": pdf_pages, "paragraphs": paragraphs, "exists": exists, "pdf_exists": pdf_exists,
+             "pdf_error": pdf_error}
     if error is not None:
         value["error"] = error
     return _fact("doc_file", entry.docx, f"{entry.doc_type}:{entry.role}", value,
                  quality="UNREADABLE" if error is not None else "CLEAN")
 
 
-def unreadable_file(profile, entry, exc: BaseException) -> Fact:
-    root = Path(profile.root)
-    return file_fact(entry, exists=(root / entry.docx).is_file(), pdf_exists=_pdf_exists(root, entry),
-                     pdf_pages=None, paragraphs=0, error=describe(exc, root))
+def _is_file(path: Path) -> tuple[bool, BaseException | None]:
+    """is_file that never raises: an OSError (permission, bad path) counts as 'not present'."""
+    try:
+        return path.is_file(), None
+    except OSError as exc:
+        return False, exc
 
 
-def _pdf_exists(root: Path, entry) -> bool | None:
-    return None if not entry.pdf else (root / entry.pdf).is_file()
-
-
-def _pdf_pages(root: Path, entry) -> int | None:
-    if not entry.pdf or not (root / entry.pdf).is_file():
-        return None
+def _pdf_info(root: Path, entry) -> tuple[bool | None, int | None, str | None]:
+    """(pdf_exists, pdf_pages, pdf_error); pdf_error is set when the PDF cannot be probed or opened."""
+    if not entry.pdf:
+        return None, None, None
+    present, exc = _is_file(root / entry.pdf)
+    if exc is not None:
+        return False, None, describe(exc, root)
+    if not present:
+        return False, None, None
     try:
         with fitz.open(root / entry.pdf) as doc:
-            return doc.page_count
-    except Exception:
-        return None
+            return True, doc.page_count, None
+    except Exception as exc:
+        return True, None, describe(exc, root)
+
+
+def unreadable_file(profile, entry, exc: BaseException) -> Fact:
+    root = Path(profile.root)
+    present, _ = _is_file(root / entry.docx)
+    pdf_exists, pdf_pages, pdf_error = _pdf_info(root, entry)
+    return file_fact(entry, exists=present, pdf_exists=pdf_exists, pdf_pages=pdf_pages, paragraphs=0,
+                     error=describe(exc, root), pdf_error=pdf_error)
+
+
+# Never entered: deleted text, moved-away text, mc:Fallback, and property elements.
+_SKIP = {_W + x for x in ("del", "moveFrom", "pPr", "rPr", "tblPr", "tblGrid", "trPr", "tcPr", "sectPr",
+                          "tblPrEx", "sdtPr", "sdtEndPr")} | {_MC + "Fallback"}
 
 
 class _Reader:
-    """Numbers paragraphs in reading order and collects (n, part, raw text)."""
+    """Numbers paragraphs in reading order and collects (n, part, container, raw text)."""
 
     def __init__(self) -> None:
         self.n = 0
-        self.rows: list[tuple[int, str, str]] = []
+        self.container = "body"
+        self.rows: list[tuple[int, str, str, str]] = []
 
     def blocks(self, parent: ET.Element, part: str) -> None:
+        """Any element that is not a paragraph or skipped is a transparent container (w:sdt at block, row
+        or cell level, w:customXml, w:smartTag, w:ins, w:moveTo...); mc:AlternateContent walks Choice only."""
         for child in parent:
-            if child.tag == _P:
+            tag = child.tag
+            if tag in _SKIP:
+                continue
+            if tag == _P:
                 self.paragraph(child, part)
-            elif child.tag == _TBL:
-                cell_part = "table" if part == "body" else part
-                for tr in (c for c in child if c.tag == _TR):
-                    for tc in (c for c in tr if c.tag == _TC):
-                        self.blocks(tc, cell_part)
-            elif child.tag == _SDT:
-                for content in (c for c in child if c.tag == _SDT_CONTENT):
-                    self.blocks(content, part)
-            elif child.tag == _INS:
-                self.blocks(child, part)
+            elif tag == _MC + "AlternateContent":
+                for choice in (c for c in child if c.tag == _MC + "Choice"):
+                    self.blocks(choice, part)
+            else:
+                self.blocks(child, "table" if tag == _TBL and part == "body" else part)
 
     def paragraph(self, p: ET.Element, part: str) -> None:
         n = self.n
@@ -93,14 +110,14 @@ class _Reader:
         pieces: list[str] = []
         boxes: list[ET.Element] = []
         self._collect(p, pieces, boxes)
-        self.rows.append((n, part, "".join(pieces)))
+        self.rows.append((n, part, self.container, "".join(pieces)))
         for box in boxes:
             self.blocks(box, "textbox")
 
     def _collect(self, el: ET.Element, pieces: list[str], boxes: list[ET.Element]) -> None:
         for child in el:
             tag = child.tag
-            if tag == _FALLBACK or tag == _DEL:
+            if tag in _SKIP:
                 continue
             if tag == _TXBX_CONTENT:
                 boxes.append(child)
@@ -114,7 +131,7 @@ class _Reader:
                 self._collect(child, pieces, boxes)
 
 
-def _read_parts(path: Path) -> list[tuple[int, str, str]]:
+def _read_parts(path: Path) -> list[tuple[int, str, str, str]]:
     with zipfile.ZipFile(path) as zf:
         names = set(zf.namelist())
         if "word/document.xml" not in names:
@@ -126,6 +143,7 @@ def _read_parts(path: Path) -> list[tuple[int, str, str]]:
         reader.blocks(body, "body")
         for kind in ("header", "footer"):
             for name in sorted(x for x in names if (m := _PART_NAME.match(x)) and m.group(1) == kind):
+                reader.container = kind
                 reader.blocks(ET.fromstring(zf.read(name)), kind)
         return reader.rows
 
@@ -134,30 +152,34 @@ def _symbol_pattern(profile):
     if not profile.industry_code or not profile.product_symbol:
         return None
     return re.compile(
-        re.escape(profile.industry_code) + r"\." + re.escape(profile.product_symbol)
+        r"(?<![0-9A-Za-zÀ-ỹ])" + re.escape(profile.industry_code) + r"\." + re.escape(profile.product_symbol)
         + r"(?P<groups>(?:\.[0-9A-ZĐ\-]+)*)(?P<sep>[  \t]+)(?P<suffix>" + _SUFFIXES + r")"
         + r"(?![0-9A-Za-zÀ-ỹ])")
 
 
 def extract_document(profile, entry) -> list[Fact]:
     root = Path(profile.root)
-    path = root / entry.docx
-    pdf_exists = _pdf_exists(root, entry)
-    if not path.is_file():
-        return [file_fact(entry, exists=False, pdf_exists=pdf_exists, pdf_pages=_pdf_pages(root, entry),
-                          paragraphs=0, error="không thấy tệp")]
+    # Compiled outside the per-file try: the profile validator rejects bad regexes; if one still fails it
+    # raises, and extract_all records one UNREADABLE fact instead of blaming the file.
+    code_re = re.compile(profile.code_regex) if profile.code_regex else None
+    symbol_re = _symbol_pattern(profile)
+    present, probe_exc = _is_file(root / entry.docx)
+    pdf_exists, pdf_pages, pdf_error = _pdf_info(root, entry)
+    if probe_exc is not None or not present:
+        error = describe(probe_exc, root) if probe_exc is not None else "không thấy tệp"
+        return [file_fact(entry, exists=False, pdf_exists=pdf_exists, pdf_pages=pdf_pages, paragraphs=0,
+                          error=error, pdf_error=pdf_error)]
     try:
-        rows = _read_parts(path)
-        code_re = re.compile(profile.code_regex) if profile.code_regex else None
-        symbol_re = _symbol_pattern(profile)
+        rows = _read_parts(root / entry.docx)
         facts: list[Fact] = []
-        for n, part, raw in rows:
+        for n, part, container, raw in rows:
             raw = nfc(raw)
             text = " ".join(raw.split())
             if not text:
                 continue
             base = {"doc_type": entry.doc_type, "role": entry.role}
-            facts.append(_fact("doc_para", entry.docx, f"p{n:05d}", {**base, "text": text, "part": part}, n))
+            facts.append(_fact("doc_para", entry.docx, f"p{n:05d}",
+                               {**base, "text": text, "part": part, "container": container}, n))
             if code_re:
                 for k, m in enumerate(code_re.finditer(text)):
                     facts.append(_fact("doc_code", entry.docx, f"p{n:05d}#{k}", {**base, "code": m.group(0)}, n))
@@ -167,8 +189,8 @@ def extract_document(profile, entry) -> list[Fact]:
                     facts.append(_fact("doc_symbol", entry.docx, f"p{n:05d}#{k}", {
                         **base, "symbol": m.group(0), "code": code, "groups": m.group("groups"),
                         "sep": m.group("sep"), "doc_suffix": m.group("suffix")}, n))
-        facts.append(file_fact(entry, exists=True, pdf_exists=pdf_exists, pdf_pages=_pdf_pages(root, entry),
-                               paragraphs=len(rows)))
+        facts.append(file_fact(entry, exists=True, pdf_exists=pdf_exists, pdf_pages=pdf_pages,
+                               paragraphs=len(rows), pdf_error=pdf_error))
         return facts
     except Exception as exc:  # corrupt, locked, truncated: one UNREADABLE fact, never a crash
         return [unreadable_file(profile, entry, exc)]

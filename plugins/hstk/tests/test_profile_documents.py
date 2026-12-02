@@ -193,3 +193,11 @@ def test_docs_with_pdf(tmp_path):
 def test_entry_model_direct():
     with pytest.raises(ValidationError):
         DocumentEntry(doc_type="BV", role="body", docx="a.docx")
+
+
+def test_same_docx_twice_rejected_case_insensitive(tmp_path):
+    profile = make_fake_dossier(tmp_path)
+    docs = [_entry(), _entry(doc_type="TH", docx="Tai_Lieu/DKKT.docx")]
+    with pytest.raises(ValidationError) as err:
+        _with_docs(profile, docs)
+    assert "documents" in str(err.value) and "docx" in str(err.value)

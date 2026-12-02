@@ -155,7 +155,12 @@ class DossierProfile(BaseModel):
     @classmethod
     def _documents_unique(cls, v: list[DocumentEntry]) -> list[DocumentEntry]:
         seen: set[tuple[str, str]] = set()
+        files: set[str] = set()
         for d in v:
+            norm = d.docx.replace(chr(92), "/").lower()
+            if norm in files:
+                raise ValueError(f"documents: hai mục cùng trỏ tới một tệp docx ({d.docx}); mỗi tệp chỉ khai một lần")
+            files.add(norm)
             key = (d.doc_type, d.role)
             if key in seen:
                 raise ValueError(f"documents: trùng cặp (doc_type, role) = ({d.doc_type}, {d.role})")
