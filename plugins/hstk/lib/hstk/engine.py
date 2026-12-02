@@ -86,7 +86,7 @@ def _finding(clause: Clause, result: Result, state: SafeState, message: str,
 
 
 def _applicable(profile: DossierProfile, clause: Clause) -> bool:
-    """False when clause.params['requires_profile'] (dotted path) hits a None on the profile."""
+    """False when clause.params['requires_profile'] (dotted path) hits a None or an empty list/str/dict."""
     path = clause.params.get("requires_profile")
     if not path:
         return True
@@ -97,7 +97,7 @@ def _applicable(profile: DossierProfile, clause: Clause) -> bool:
         node = getattr(node, part)
         if node is None:
             return False
-    return True
+    return not (isinstance(node, (list, tuple, str, dict, set)) and len(node) == 0)
 
 
 def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack]) -> AuditResult:

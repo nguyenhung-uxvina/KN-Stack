@@ -61,7 +61,7 @@ def test_cli_unknown_folder(tmp_path, capsys):
     assert capsys.readouterr().out.strip()
 
 
-BANNER = ("CHƯA CÓ LUẬT NÀO CHẠY — 17 luật máy và 17 mục kiểm có người chưa được duyệt. "
+BANNER = ("CHƯA CÓ LUẬT NÀO CHẠY — 22 luật máy và 17 mục kiểm có người chưa được duyệt. "
           "Kết quả dưới đây không nói lên hồ sơ đạt hay không.")
 PARTIAL = "1 luật máy chưa được duyệt nên chưa chạy; 1 mục kiểm có người chưa được duyệt"
 

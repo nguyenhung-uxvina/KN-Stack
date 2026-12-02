@@ -15,7 +15,7 @@ def test_pack_valid():
     text = PACK.read_text(encoding="utf-8")
     pack = RulePack.model_validate_json(text)
     machine = [c for c in pack.clauses if c.check_kind == CheckKind.MACHINE]
-    assert len(machine) == 17
+    assert len(machine) == 22
     for c in machine:
         assert c.rule_id in REGISTRY
         assert c.clause_id == f"NOI_BO_WX:{c.rule_id}"
@@ -89,7 +89,7 @@ def test_repo_pack_is_2026_2_and_all_pending_because_approvals_are_2026_1():
     pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
     approvals = json.loads(APPROVALS.read_text(encoding="utf-8"))
     assert (pack.edition, approvals["edition"]) == ("2026.2", "2026.1")
-    assert len(pack.clauses) == 34
+    assert len(pack.clauses) == 39
     assert all(c.approval_status == ApprovalStatus.PENDING and c.approved_by is None for c in pack.clauses)
 
 
@@ -99,14 +99,17 @@ def test_ceo_approved_whole_pack_2026_1_on_2026_12_02():
     pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
     assert (data["pack_id"], data["edition"]) == (pack.pack_id, "2026.1")
     ids = [d["clause_id"] for d in data["decisions"]]
-    assert ids == sorted(ids) and set(ids) == {c.clause_id for c in pack.clauses} and len(ids) == 34
+    new_in_2026_2 = {f"NOI_BO_WX:{r}" for r in ("DOC_READABLE", "DOC_CODE_IN_TREE", "DOC_RETIRED_TERM_ABSENT",
+                                                 "DOC_ABSENT_DOC_REF", "COVER_SYMBOL_MATCH_BODY")}
+    assert ids == sorted(ids) and len(ids) == 34
+    assert set(ids) == {c.clause_id for c in pack.clauses} - new_in_2026_2
     for d in data["decisions"]:
         assert (d["status"], d["approved_by"], d["decided_on"]) == ("APPROVED", "CEO", "2026-12-02")
 
 
 def test_generator_without_approvals_file_is_all_pending(tmp_path):
     pack = _builder().build(tmp_path / "khong_co.json")
-    assert len(pack["clauses"]) == 34
+    assert len(pack["clauses"]) == 39
     assert all(c["approval_status"] == "PENDING" and c["approved_by"] is None for c in pack["clauses"])
 
 
@@ -121,7 +124,7 @@ def test_stale_approvals_make_pack_pending(tmp_path, capsys):
     f = tmp_path / "a.json"
     _write_approvals(f, [_decision("NOI_BO_WX:FRAME_PRESENT"), _decision("NOI_BO_WX:HUMAN_A9")], edition="2026.1")
     pack = _builder().build(f)
-    assert pack["edition"] == "2026.2" and len(pack["clauses"]) == 34
+    assert pack["edition"] == "2026.2" and len(pack["clauses"]) == 39
     assert all(c["approval_status"] == "PENDING" and c["approved_by"] is None for c in pack["clauses"])
     err = capsys.readouterr().err
     assert "2026.1" in err and "2026.2" in err and "Cảnh báo" in err
@@ -170,3 +173,18 @@ def test_sheet_ref_clause_scope_describes_n_of_m():
     c = {x.clause_id: x for x in pack.clauses}["NOI_BO_WX:SHEET_REF_IN_RANGE"]
     assert "«tờ n/m»" in c.scope and "khớp số tờ của bản vẽ" in c.scope and "không kèm «/m»" in c.scope
     assert c.required_fact_kinds == ["sheet_file"]
+
+
+def test_doc_clauses_in_pack():
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    by_rule = {c.rule_id: c for c in pack.clauses if c.rule_id}
+    for rid in ("DOC_READABLE", "DOC_CODE_IN_TREE", "DOC_RETIRED_TERM_ABSENT", "DOC_ABSENT_DOC_REF",
+                "COVER_SYMBOL_MATCH_BODY"):
+        c = by_rule[rid]
+        assert c.params == {"requires_profile": "documents"}
+        assert c.severity.value == "MAJOR" and c.check_kind == CheckKind.MACHINE
+        assert c.approval_status == ApprovalStatus.PENDING
+    human = {c.clause_id: c for c in pack.clauses}
+    assert "ký hiệu ghi trong hình, ảnh chụp" in human["NOI_BO_WX:HUMAN_D1"].scope
+    assert human["NOI_BO_WX:HUMAN_D2"].scope == "D2: Tên gọi trong tài liệu trùng tên trên bản vẽ"
+    assert "tên sản phẩm, tên tài liệu trên bìa đúng" in human["NOI_BO_WX:HUMAN_E1"].scope

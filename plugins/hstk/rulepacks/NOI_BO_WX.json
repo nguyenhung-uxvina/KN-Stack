@@ -669,6 +669,207 @@
       "approved_by": null
     },
     {
+      "clause_id": "NOI_BO_WX:DOC_READABLE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.2",
+      "effective_date": "2026-12-02",
+      "scope": "Mọi tài liệu Word khai trong hồ sơ đọc được; bản PDF đã khai có tệp và mở được",
+      "check_kind": "MACHINE",
+      "rule_id": "DOC_READABLE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "doc_file"
+      ],
+      "params": {
+        "requires_profile": "documents"
+      },
+      "source_quote": "Mọi tài liệu Word khai trong hồ sơ phải đọc được.",
+      "source_verified": "Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục nhóm D (phán quyết của người điều phối, chờ CEO duyệt)",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_doc_unreadable_flagged",
+          "expected": "FAIL",
+          "description": "Tệp .docx hỏng"
+        },
+        {
+          "name": "test_doc_declared_pdf_missing_flagged",
+          "expected": "FAIL",
+          "description": "Khai PDF mà thiếu tệp"
+        },
+        {
+          "name": "test_clean_docs_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "PENDING",
+      "approved_by": null
+    },
+    {
+      "clause_id": "NOI_BO_WX:DOC_CODE_IN_TREE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.2",
+      "effective_date": "2026-12-02",
+      "scope": "Mọi ký hiệu trong tài liệu Word có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
+      "check_kind": "MACHINE",
+      "rule_id": "DOC_CODE_IN_TREE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "tree_code"
+      ],
+      "params": {
+        "requires_profile": "documents"
+      },
+      "source_quote": "Mọi ký hiệu có trong cây sản phẩm; ký hiệu tài liệu thống nhất",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_doc_code_unknown_flagged",
+          "expected": "FAIL",
+          "description": "Ký hiệu lạ trong thuyết minh"
+        },
+        {
+          "name": "test_doc_code_variant_suffix_accepted",
+          "expected": "PASS",
+          "description": "Hậu tố biến thể có gốc trong cây"
+        }
+      ],
+      "approval_status": "PENDING",
+      "approved_by": null
+    },
+    {
+      "clause_id": "NOI_BO_WX:DOC_RETIRED_TERM_ABSENT",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.2",
+      "effective_date": "2026-12-02",
+      "scope": "Tài liệu Word (thân, bảng, hộp chữ, đầu và chân trang) không còn tên cũ trong danh sách tên cũ",
+      "check_kind": "MACHINE",
+      "rule_id": "DOC_RETIRED_TERM_ABSENT",
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {
+        "requires_profile": "documents"
+      },
+      "source_quote": "Trùng tên trên bản vẽ; không còn tên cũ",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D2",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_retired_term_in_table_cell",
+          "expected": "FAIL",
+          "description": "Tên cũ trong ô bảng"
+        },
+        {
+          "name": "test_clean_docs_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "PENDING",
+      "approved_by": null
+    },
+    {
+      "clause_id": "NOI_BO_WX:DOC_ABSENT_DOC_REF",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.2",
+      "effective_date": "2026-12-02",
+      "scope": "Tài liệu Word không dẫn chiếu tài liệu không có trong hồ sơ",
+      "check_kind": "MACHINE",
+      "rule_id": "DOC_ABSENT_DOC_REF",
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {
+        "requires_profile": "documents"
+      },
+      "source_quote": "Tài liệu được dẫn có trong hồ sơ",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A5",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_absent_doc_ref_flagged",
+          "expected": "FAIL",
+          "description": "Dẫn đặc tả phần mềm"
+        },
+        {
+          "name": "test_clean_docs_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "PENDING",
+      "approved_by": null
+    },
+    {
+      "clause_id": "NOI_BO_WX:COVER_SYMBOL_MATCH_BODY",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.2",
+      "effective_date": "2026-12-02",
+      "scope": "Bìa ghi ký hiệu tài liệu; các ký hiệu trên bìa giống nhau và có trong thân tài liệu cùng loại",
+      "check_kind": "MACHINE",
+      "rule_id": "COVER_SYMBOL_MATCH_BODY",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "doc_file"
+      ],
+      "params": {
+        "requires_profile": "documents"
+      },
+      "source_quote": "Đủ bìa theo yêu cầu; ký hiệu trùng tài liệu; trang ngoài và trang phê duyệt trùng nhau",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục E1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_cover_symbol_differs_from_body_alone",
+          "expected": "FAIL",
+          "description": "Ký hiệu bìa khác thân"
+        },
+        {
+          "name": "test_cover_two_symbols_disagree",
+          "expected": "FAIL",
+          "description": "Hai ký hiệu khác nhau trên một bìa"
+        },
+        {
+          "name": "test_cover_without_symbol_flagged",
+          "expected": "FAIL",
+          "description": "Bìa không ghi ký hiệu"
+        },
+        {
+          "name": "test_clean_docs_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "PENDING",
+      "approved_by": null
+    },
+    {
       "clause_id": "NOI_BO_WX:HUMAN_A9",
       "issuing_authority": "Workshop X",
       "standard_code": "WX-HSTK",
@@ -766,7 +967,7 @@
       "standard_code": "WX-HSTK",
       "edition": "2026.2",
       "effective_date": "2026-12-02",
-      "scope": "D1: Mọi ký hiệu có trong cây sản phẩm; ký hiệu tài liệu thống nhất",
+      "scope": "D1: Ký hiệu tài liệu thống nhất giữa các tài liệu (phần máy chưa kiểm: ký hiệu ghi trong hình, ảnh chụp)",
       "check_kind": "HUMAN",
       "rule_id": null,
       "severity": "MAJOR",
@@ -789,7 +990,7 @@
       "standard_code": "WX-HSTK",
       "edition": "2026.2",
       "effective_date": "2026-12-02",
-      "scope": "D2: Trùng tên trên bản vẽ; không còn tên cũ",
+      "scope": "D2: Tên gọi trong tài liệu trùng tên trên bản vẽ",
       "check_kind": "HUMAN",
       "rule_id": null,
       "severity": "MAJOR",
@@ -927,7 +1128,7 @@
       "standard_code": "WX-HSTK",
       "edition": "2026.2",
       "effective_date": "2026-12-02",
-      "scope": "E1: Đủ bìa theo yêu cầu; ký hiệu trùng tài liệu; trang ngoài và trang phê duyệt trùng nhau",
+      "scope": "E1: Đủ tờ bìa theo yêu cầu; tên sản phẩm, tên tài liệu trên bìa đúng",
       "check_kind": "HUMAN",
       "rule_id": null,
       "severity": "MAJOR",

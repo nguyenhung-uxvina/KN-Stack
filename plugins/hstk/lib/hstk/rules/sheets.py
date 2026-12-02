@@ -5,7 +5,7 @@ import re
 
 from hstk.contracts import Clause, Fact
 from hstk.engine import RuleContext, Violation, rule
-from hstk.rules.common import sheet_facts, where
+from hstk.rules.common import absent_patterns_in, code_known, retired_terms_in, sheet_facts, where
 from hstk.text import nfc
 
 V = "0.1.0"
@@ -105,8 +105,7 @@ def code_ref_in_tree(ctx: RuleContext, clause: Clause):
     known = {f.value["code"] for f in ctx.facts("tree_code")}
     for f in ctx.facts("code_ref"):
         code = f.value["code"]
-        base = re.sub(r"-\d+$", "", code)
-        if code not in known and not (base != code and base in known):
+        if not code_known(code, known):
             yield Violation(f"{where(f)}: ký hiệu {code} không có trong cây sản phẩm.", [f])
 
 
@@ -153,20 +152,17 @@ def sheet_ref_in_range(ctx: RuleContext, clause: Clause):
 @rule("ABSENT_DOC_REF", V)
 def absent_doc_ref(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
-        for pat in filter(None, ctx.profile.absent_document_patterns):
-            if re.search(nfc(pat), nfc(f.value["text"]), re.IGNORECASE):
-                yield Violation(
-                    f"{where(f)}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
-                    f"(chữ: «{f.value['text']}»).", [f])
+        for pat in absent_patterns_in(f.value["text"], ctx.profile.absent_document_patterns):
+            yield Violation(
+                f"{where(f)}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
+                f"(chữ: «{f.value['text']}»).", [f])
 
 
 @rule("RETIRED_TERM_ABSENT", V)
 def retired_term_absent(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
-        text = nfc(f.value["text"]).casefold()
-        for term in filter(None, ctx.profile.retired_terms):
-            if nfc(term).casefold() in text:
-                yield Violation(f"{where(f)}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
+        for term in retired_terms_in(f.value["text"], ctx.profile.retired_terms):
+            yield Violation(f"{where(f)}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
 
 
 def _near(h: float, values: list[float]) -> bool:

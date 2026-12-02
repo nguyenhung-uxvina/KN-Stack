@@ -274,6 +274,24 @@ def test_requires_profile_two_level():
     assert res.clauses_run == 1 and len(res.findings) == 1
 
 
+def test_requires_profile_empty_list_skips():
+    called = []
+
+    @rule("r.test", "1")
+    def r(ctx, clause):
+        called.append(1)
+        return [Violation("x")]
+
+    clause = _with_params(_clause(requires=["never_present"]), requires_profile="retired_terms")
+    p = _profile()
+    p.retired_terms = []
+    res = run_audit(p, [], [_pack(clause)])
+    assert called == [] and res.findings == [] and res.clauses_run == 0 and res.unruled == []
+    p.retired_terms = ["x"]  # a non-empty list is applicable: now reaches the fact check
+    res = run_audit(p, [], [_pack(clause)])
+    assert [f.state for f in res.findings] == [SafeState.NEEDS_EVIDENCE]
+
+
 def test_requires_profile_skips_unruled_clause():
     clause = _with_params(_clause(rule_id="r.missing"), requires_profile="combined")
     res = run_audit(_profile(), [], [_pack(clause)])

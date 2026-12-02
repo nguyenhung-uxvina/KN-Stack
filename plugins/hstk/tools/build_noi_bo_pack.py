@@ -83,9 +83,30 @@ M = [
  ("REFERENCE_DOC_MARKED","E2","MAJOR",["tree_sheet"],"Tài liệu tham khảo ghi rõ dấu hiệu tham khảo trong ô tên và không mang ký hiệu của bộ bản vẽ",
   [("test_reference_unmarked","FAIL","Ô tên thiếu dấu hiệu tham khảo"),("test_reference_uses_tree_code_with_suffix","FAIL","Mang ký hiệu của bộ bản vẽ"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
 ]
+DOCS = {"requires_profile": "documents"}
+D_SRC = {"DOC_CODE_IN_TREE": "D1", "DOC_RETIRED_TERM_ABSENT": "D2", "DOC_ABSENT_DOC_REF": "A5",
+         "COVER_SYMBOL_MATCH_BODY": "E1"}
+DOC_M = [  # rule_id, row, severity, required kinds, scope, test cases
+ ("DOC_READABLE","D1","MAJOR",["doc_file"],"Mọi tài liệu Word khai trong hồ sơ đọc được; bản PDF đã khai có tệp và mở được",
+  [("test_doc_unreadable_flagged","FAIL","Tệp .docx hỏng"),("test_doc_declared_pdf_missing_flagged","FAIL","Khai PDF mà thiếu tệp"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("DOC_CODE_IN_TREE","D1","MAJOR",["tree_code"],"Mọi ký hiệu trong tài liệu Word có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
+  [("test_doc_code_unknown_flagged","FAIL","Ký hiệu lạ trong thuyết minh"),("test_doc_code_variant_suffix_accepted","PASS","Hậu tố biến thể có gốc trong cây")]),
+ ("DOC_RETIRED_TERM_ABSENT","D2","MAJOR",[],"Tài liệu Word (thân, bảng, hộp chữ, đầu và chân trang) không còn tên cũ trong danh sách tên cũ",
+  [("test_retired_term_in_table_cell","FAIL","Tên cũ trong ô bảng"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("DOC_ABSENT_DOC_REF","A5","MAJOR",[],"Tài liệu Word không dẫn chiếu tài liệu không có trong hồ sơ",
+  [("test_absent_doc_ref_flagged","FAIL","Dẫn đặc tả phần mềm"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("COVER_SYMBOL_MATCH_BODY","E1","MAJOR",["doc_file"],"Bìa ghi ký hiệu tài liệu; các ký hiệu trên bìa giống nhau và có trong thân tài liệu cùng loại",
+  [("test_cover_symbol_differs_from_body_alone","FAIL","Ký hiệu bìa khác thân"),("test_cover_two_symbols_disagree","FAIL","Hai ký hiệu khác nhau trên một bìa"),("test_cover_without_symbol_flagged","FAIL","Bìa không ghi ký hiệu"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+]
+HUMAN_SCOPE = {  # only what the machine does not check
+ "D1": "Ký hiệu tài liệu thống nhất giữa các tài liệu (phần máy chưa kiểm: ký hiệu ghi trong hình, ảnh chụp)",
+ "D2": "Tên gọi trong tài liệu trùng tên trên bản vẽ",
+ "E1": "Đủ tờ bìa theo yêu cầu; tên sản phẩm, tên tài liệu trên bìa đúng",
+}
 NO_ROW = ("Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục {0} "
           "(phán quyết của người điều phối, chờ CEO duyệt)")
-REQUIRES = {  # rule_id -> dotted DossierProfile path; the engine skips the clause when it is None
+REQUIRES = {  # rule_id -> dotted DossierProfile path; the engine skips the clause when it is None or empty
+    **{r[0]: "documents" for r in DOC_M},
     "COMBINED_ENTITY_COUNT": "combined", "COMBINED_PDF_MATCH": "combined", "COMBINED_DWG_ROUNDTRIP": "combined.dwg",
 }
 NARROWED = ("; điều khoản viết lại theo phạm vi luật máy thực kiểm "
@@ -94,6 +115,8 @@ PROV = {  # rules whose quote/provenance differ from the lessons-file row: rule_
     "TEXT_HEIGHT_STANDARD": (TEXT_SCOPE, SRC + "A7" + NARROWED),
     "LINE_STYLE_STANDARD": (LINE_SCOPE, SRC + "A7" + NARROWED),
     "TREE_READABLE": ("JSON cây sản phẩm phải đọc được và đúng sơ đồ.", NO_ROW.format("A1/A2")),
+    "DOC_READABLE": ("Mọi tài liệu Word khai trong hồ sơ phải đọc được.", NO_ROW.format("nhóm D")),
+    **{r: (A[c], SRC + c) for r, c in D_SRC.items()},
     "FRAME_PRESENT": ("Mỗi tờ phải có khung in nhận ra được khổ giấy.", NO_ROW.format("A1/A2")),
 }
 
@@ -132,10 +155,10 @@ def merge_approvals(pack: dict, approvals_path: Path) -> None:
 
 
 def build(approvals_path: Path = DEFAULT_APPROVALS) -> dict:
-    clauses = [base(f"NOI_BO_WX:{r}", s, c, sev, r, req, t) for r,c,sev,req,s,t in M]
+    clauses = [base(f"NOI_BO_WX:{r}", s, c, sev, r, req, t) for r,c,sev,req,s,t in M + DOC_M]
     for code in ["A9","B2","B3","C2","D1","D2","D3","D4","D5","D6","D7","E1","E3","F1","F2","F3","F4"]:
         sev = "MINOR" if code in ("A9","C2") else "MAJOR"
-        clauses.append(base(f"NOI_BO_WX:HUMAN_{code}", f"{code}: {A[code]}", code, sev, None, [], []))
+        clauses.append(base(f"NOI_BO_WX:HUMAN_{code}", f"{code}: {HUMAN_SCOPE.get(code, A[code])}", code, sev, None, [], []))
     pack = {"pack_id":"NOI_BO_WX","pack_title":"Gói luật nội bộ Workshop X cho hồ sơ bản vẽ","edition":EDITION,"owner":"Workshop X","clauses":clauses}
     merge_approvals(pack, approvals_path)
     return pack

@@ -63,9 +63,9 @@ def test_counts_machine_human_and_pending(tmp_path):
     assert c.machine_open == len(_fails(result)) >= 1
     assert c.human_open == 17 == len(result.human_items)
     assert c.pending_machine == 0
-    # a pack with every clause PENDING: all 17 machine clauses reported as not yet run
+    # a pack with every clause PENDING: all 22 machine clauses reported as not yet run
     pending = counts(result, _packs(pending_pack_dir(tmp_path / "pp")), "T")
-    assert pending.pending_machine == 17 and pending.pending_human == 17
+    assert pending.pending_machine == 22 and pending.pending_human == 17
     assert c.pending_human == 0
 
 

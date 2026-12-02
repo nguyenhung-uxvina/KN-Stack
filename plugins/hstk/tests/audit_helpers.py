@@ -17,8 +17,9 @@ PACK_NAMES = ["NOI_BO_WX.json"]  # what the profile's active_packs lists
 
 
 def audit_fake(tmp_path: Path, approve_all: bool = True,
-               mutate: Callable[[DossierProfile], None] | None = None, **defects) -> AuditResult:
-    profile = make_fake_dossier(tmp_path, **defects)
+               mutate: Callable[[DossierProfile], None] | None = None, with_docs: bool = False,
+               **defects) -> AuditResult:
+    profile = make_fake_dossier(tmp_path, with_docs=with_docs, **defects)
     if mutate:
         mutate(profile)
     facts = extract_all(profile)
