@@ -29,13 +29,16 @@ Mỗi hồ sơ có một bản khai khuôn. Mọi giá trị riêng của hồ s
 | line_styles | Layer, kiểu nét, độ dài đoạn nét (mm). Luật kiểm mọi nhóm (lớp, kiểu nét, độ dài đoạn) trên các lớp khai ở đây; độ dài đoạn tính theo `$LTSCALE` của tệp nhân tỉ lệ từng nét. Nét khuất hay đường tâm vẽ trên lớp khác không được kiểm | KHUAT, DASHED, 3.0 | CEO |
 | retired_terms | Tên gọi đã đổi, không được còn xuất hiện | ["Tên cũ"] | CEO |
 | absent_document_patterns | Mẫu dẫn chiếu tới tài liệu không có trong bộ | ["bản vẽ lắp tổng"] | CEO |
+| product_symbol | Ký hiệu sản phẩm, phần giữa mã ngành và loại tài liệu; để trống nếu chưa khai tài liệu chữ. Ví dụ ký hiệu đầy đủ giả `99.XX-00 ĐK` có ký hiệu sản phẩm `XX-00` | XX-00 | CEO |
+| industry_code | Mã ngành, đúng hai chữ số (hoặc để trống); khai bắt buộc khi có `documents`. Ví dụ ký hiệu giả `99.XX-00 ĐK` có mã ngành `99` | 99 | CEO |
+| documents | Danh sách tài liệu chữ (.docx), mỗi mục có `doc_type`, `role`, `docx`, `pdf`. `doc_type`: BV (bộ bản vẽ), ĐK (đặc tính kỹ thuật), TM, HS, TH (thuyết minh và hướng dẫn sử dụng), PM, TT (tính năng kỹ chiến thuật, ngoài danh mục Điều 17). `role`: `body` (thân tài liệu) hoặc `cover` (tờ bìa); BV chỉ có `cover`. `docx` là đường dẫn tương đối từ root, trỏ một tệp cụ thể, không chứa `..`, không glob, đuôi `.docx`. `pdf` là bản PDF kèm theo hoặc null. Không có hai mục cùng (`doc_type`, `role`). Công cụ không tự dò, CEO khai ở cửa C0 | [{"doc_type": "ĐK", "role": "body", "docx": "tai_lieu/dkkt.docx", "pdf": null}, {"doc_type": "ĐK", "role": "cover", "docx": "bia/bia_dk.docx", "pdf": null}] | CEO |
 | reference_dirs | Thư mục tài liệu tham khảo ngoài bộ bản vẽ | ["tham_khao"] | Trợ lý |
 | reference_marker | Dấu hiệu đánh dấu tài liệu tham khảo | Tài liệu tham khảo | Trợ lý |
 | temp_dir_names | Thư mục tạm bỏ qua khi kiểm kê | ["_oda_in", "_oda_out"] | Công cụ |
 
 ## Giá trị được kiểm khi đọc bản khai
 
-Bản khai sai giá trị không chạy: `audit` in một dòng nêu tên trường và thoát với mã 2. Các kiểm tra: mọi mẫu regex (`sheet_number_regex`, `code_regex` khi không rỗng, `sheet_ref_regex`, từng mục của `absent_document_patterns`) phải biên dịch được; `sheet_number_regex` và `sheet_ref_regex` phải có ít nhất một nhóm bắt; `title_block_region` có đủ hai khoá `y_max`, `x_min_landscape`, mỗi giá trị lớn hơn 0 và không quá 1; `units_per_mm` là null hoặc lớn hơn 0; `bom_table_y_range` là null hoặc 0 <= đầu < cuối <= 1; kích thước trong `paper_sizes` lớn hơn 0; `text_heights.check_min` nhỏ hơn `check_max`.
+Bản khai sai giá trị không chạy: `audit` in một dòng nêu tên trường và thoát với mã 2. Các kiểm tra: mọi mẫu regex (`sheet_number_regex`, `code_regex` khi không rỗng, `sheet_ref_regex`, từng mục của `absent_document_patterns`) phải biên dịch được; `sheet_number_regex` và `sheet_ref_regex` phải có ít nhất một nhóm bắt; `title_block_region` có đủ hai khoá `y_max`, `x_min_landscape`, mỗi giá trị lớn hơn 0 và không quá 1; `units_per_mm` là null hoặc lớn hơn 0; `bom_table_y_range` là null hoặc 0 <= đầu < cuối <= 1; `industry_code` rỗng hoặc đúng hai chữ số; mỗi `documents[].docx` là đường dẫn tương đối, không chứa `..`, không glob, đuôi `.docx`; không trùng cặp (`doc_type`, `role`); `doc_type` BV chỉ có `role` cover; khi có `documents` mà `product_symbol` hoặc `industry_code` rỗng thì `profile_problems` báo từng trường; kích thước trong `paper_sizes` lớn hơn 0; `text_heights.check_min` nhỏ hơn `check_max`.
 
 ## Sơ đồ cây sản phẩm wx_v1
 

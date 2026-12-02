@@ -57,6 +57,37 @@ class CombinedSet(BaseModel):
         )
 
 
+# TT: tính năng kỹ chiến thuật, ngoài danh mục Điều 17
+DocType = Literal["BV", "ĐK", "TM", "HS", "TH", "PM", "TT"]
+
+
+class DocumentEntry(BaseModel):
+    doc_type: DocType
+    role: Literal["body", "cover"]  # thân tài liệu hay tờ bìa
+    docx: str  # đường dẫn tương đối, không glob
+    pdf: str | None = None
+
+    @field_validator("docx")
+    @classmethod
+    def _docx_path(cls, v: str) -> str:
+        parts = v.replace("\\", "/").split("/")
+        if not v or v.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", v):
+            raise ValueError("docx: phải là đường dẫn tương đối, không phải đường dẫn tuyệt đối")
+        if ".." in parts:
+            raise ValueError("docx: đường dẫn không được chứa '..'")
+        if any(ch in v for ch in "*?["):
+            raise ValueError("docx: phải là một tệp cụ thể, không dùng ký tự glob")
+        if not v.lower().endswith(".docx"):
+            raise ValueError("docx: tệp phải có đuôi .docx")
+        return v
+
+    @model_validator(mode="after")
+    def _bv_is_cover(self) -> "DocumentEntry":
+        if self.doc_type == "BV" and self.role != "cover":
+            raise ValueError("role: tài liệu loại BV chỉ có tờ bìa (role = cover)")
+        return self
+
+
 class DossierProfile(BaseModel):
     schema_version: int = 1
     product_name: str
@@ -83,6 +114,9 @@ class DossierProfile(BaseModel):
     line_styles: list[LineStyle] = []
     retired_terms: list[str] = []
     absent_document_patterns: list[str] = []
+    product_symbol: str = ""  # ví dụ giả "XX-00"
+    industry_code: str = ""  # hai chữ số, ví dụ giả "99"
+    documents: list[DocumentEntry] = []
     reference_dirs: list[str] = []
     reference_marker: str = "Tài liệu tham khảo"
     temp_dir_names: list[str] = ["_oda_in", "_oda_out"]
@@ -108,6 +142,24 @@ class DossierProfile(BaseModel):
         for pat in v:
             if pat:
                 _compile("absent_document_patterns", pat)
+        return v
+
+    @field_validator("industry_code")
+    @classmethod
+    def _industry_code(cls, v: str) -> str:
+        if v and not re.fullmatch(r"\d{2}", v):
+            raise ValueError("industry_code: phải để trống hoặc đúng hai chữ số")
+        return v
+
+    @field_validator("documents")
+    @classmethod
+    def _documents_unique(cls, v: list[DocumentEntry]) -> list[DocumentEntry]:
+        seen: set[tuple[str, str]] = set()
+        for d in v:
+            key = (d.doc_type, d.role)
+            if key in seen:
+                raise ValueError(f"documents: trùng cặp (doc_type, role) = ({d.doc_type}, {d.role})")
+            seen.add(key)
         return v
 
     @field_validator("paper_sizes")
@@ -253,6 +305,10 @@ def profile_problems(profile: DossierProfile) -> list[str]:
         problems.append("Chưa khai tên khối khung in (frame_block_prefix).")
     if not profile.code_regex:
         problems.append("Chưa khai mẫu ký hiệu sản phẩm (code_regex).")
+    if profile.documents and not profile.product_symbol.strip():
+        problems.append("Đã khai tài liệu chữ nhưng chưa khai ký hiệu sản phẩm (product_symbol).")
+    if profile.documents and not profile.industry_code.strip():
+        problems.append("Đã khai tài liệu chữ nhưng chưa khai mã ngành (industry_code).")
     if profile.classified_ok is False:
         problems.append("Chưa xác nhận độ mật: CEO phải đặt classified_ok=true trước khi chạy (cửa C0).")
     return problems
