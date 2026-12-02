@@ -63,6 +63,22 @@ def _populate(doc, spec: dict, *, frame: bool = True, name: str | None = None,
     msp.add_line((400, 2000), (2400, 2000), dxfattribs={"layer": "HIDDEN", "linetype": "DASHED", "ltscale": 10.0})
 
 
+BOM_ROWS = [("01", "99.XX-00.00.01", "Cum gia 1", "02", ""), ("02", "99.XX-00.00.02", "Cum gia 2", "01", "")]
+BOM_X = (300, 800, 1500, 3000, 3600)  # cell x positions (drawing units)
+BOM_Y0, BOM_DY = 4800, 300  # first row y; rows go downward
+
+
+def _bom_table(doc, qty_mismatch: bool) -> None:
+    msp = doc.modelspace()
+    for i, row in enumerate(BOM_ROWS):
+        cells = list(row)
+        if qty_mismatch and i == 0:
+            cells[3] = "03"
+        for x, text in zip(BOM_X, cells):
+            if text:  # empty cells are not drawn
+                msp.add_mtext(text, dxfattribs={"char_height": SMALL_H, "insert": (x, BOM_Y0 - i * BOM_DY)})
+
+
 def _pdf(doc, paper: str, path: Path) -> None:
     ctx = RenderContext(doc)
     backend = pdf_backend.PyMuPdfBackend()
@@ -83,7 +99,9 @@ def _tree(n_sheets: int) -> dict:
                        "kho_giay": s["paper"], "to": s["no"], "tong_so_to": s["total"]})
     return {"danh_muc_bang_ke": None,
             "don_vi_co_bang_ke": [{"slot_bk": n_sheets, "ma": "99.XX-00.00.00", "ten": "Bang ke gia",
-                                   "bang_ke_dong": [],
+                                   "bang_ke_dong": [
+                                       {"vi_tri": int(r[0]), "ma": r[1], "ten": r[2], "so_luong": int(r[3])}
+                                       for r in BOM_ROWS],
                                    "ban_ve_lap": {"ma": "99.XX-00.00.00 BL", "cac_to": cac_to}}],
             "ban_ve_chi_tiet_rieng": []}
 
@@ -114,6 +132,8 @@ def make_fake_dossier(root: Path, n_sheets: int = 3, **defects) -> DossierProfil
             kw["frame"] = False
         doc = _new_doc()
         _populate(doc, spec, **kw)
+        if n == n_sheets:
+            _bom_table(doc, bool(defects.get("bom_qty_mismatch")))
         stem = f"{n:02d}_{'bang_ke' if n == n_sheets else 'cum_' + str(n)}"
         doc.saveas(root / "ban_ve" / "dxf" / f"{stem}.dxf")
         pdf_paper = spec["paper"]
@@ -157,6 +177,7 @@ def make_fake_dossier(root: Path, n_sheets: int = 3, **defects) -> DossierProfil
         sheet_dxf_glob="ban_ve/dxf/*.dxf", sheet_pdf_glob="ban_ve/pdf/*.pdf",
         frame_block_prefix="KhungIn", units_per_mm=float(UPM), title_block_region={"y_max": 0.21, "x_min_landscape": 0.5},
         code_regex=r"99\.XX-\d\d\.\d\d\.\d\d", tree_json="ban_ve/tree.json", combined=comb,
+        bom_table_y_range=(0.30, 0.90),
         line_styles=[LineStyle(layer="HIDDEN", linetype="DASHED", dash_mm=3.0)],
         retired_terms=["GIA CU"], absent_document_patterns=[r"đặc tả phần mềm"],
         reference_dirs=["tham_khao"],

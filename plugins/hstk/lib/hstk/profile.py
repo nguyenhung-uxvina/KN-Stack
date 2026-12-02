@@ -64,6 +64,8 @@ class DossierProfile(BaseModel):
     code_regex: str
     sheet_ref_regex: str = r"\btờ\s+(\d+)\b"
     tree_json: str | None = None
+    tree_schema: Literal["wx_v1"] = "wx_v1"
+    bom_table_y_range: tuple[float, float] | None = None  # relative y of the table area on the BOM sheet
     combined: CombinedSet | None = None
     text_heights: TextHeights = TextHeights()
     line_styles: list[LineStyle] = []
