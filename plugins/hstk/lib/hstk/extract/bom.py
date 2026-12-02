@@ -39,10 +39,10 @@ def extract_bom(profile, dxf_path: Path, sheet: int) -> list[Fact]:
         else:
             rows.append([c])
     kept = [sorted(r, key=lambda c: c[1]) for r in rows]
-    kept = [r for r in kept if not (len(r) == 1 and not r[0][2][0].isdigit())]
+    kept = [r for r in kept if not (len(r) == 1 and not ("0" <= r[0][2][0] <= "9"))]
     doc = _rel(profile, dxf_path)
     return [
-        Fact(fact_id=f"bom_row:{doc}:row{i}", kind="bom_row",
+        Fact(fact_id=f"bom_row:{doc}:row{i:03d}", kind="bom_row",
              locator=Locator(document=doc, sheet=sheet, handle=r[0][3]),
              value={"index": i, "cells": [c[2] for c in r]}, extractor=EXTRACTOR)
         for i, r in enumerate(kept)

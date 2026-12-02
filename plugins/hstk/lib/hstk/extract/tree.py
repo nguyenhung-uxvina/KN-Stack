@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -87,7 +88,7 @@ def _build(profile, data: Any, doc: str) -> list[Fact]:
         facts.append(_sheet_fact(doc, slot, unit["ma"], unit["ten"], unit.get("kho_giay", "A4"), 1, 1, "BK"))
         for j, row in enumerate(unit["bang_ke_dong"]):
             _need(row, f"{where}.bang_ke_dong[{j}]", "ten")
-            facts.append(_fact(doc, "tree_bom_row", f"{slot}.{j}", {
+            facts.append(_fact(doc, "tree_bom_row", f"{slot}.{j:03d}", {
                 "bom_sheet": slot, "index": j, "position": _position(row.get("vi_tri")),
                 "code": row.get("ma") or None, "name": row["ten"], "qty": _qty(row.get("so_luong")),
                 "note": row.get("chu_thich") or None}, sheet=slot))
@@ -105,7 +106,14 @@ def _build(profile, data: Any, doc: str) -> list[Fact]:
     for i, e in enumerate(data.get("ban_ve_chi_tiet_rieng") or []):
         _need(e, f"ban_ve_chi_tiet_rieng[{i}]", "slot", "ma", "ten", "kho_giay")
         facts.append(_sheet_fact(doc, e["slot"], e["ma"], e["ten"], e["kho_giay"], 1, 1, "CT"))
-    code_re = re.compile(profile.code_regex) if profile.code_regex else None
+    slots = Counter(f.value["sheet"] for f in facts if f.kind == "tree_sheet")
+    dups = sorted(s for s, c in slots.items() if c > 1)
+    if dups:
+        raise _SchemaError("trùng số tờ (slot) trong cây: " + ", ".join(str(s) for s in dups))
+    try:
+        code_re = re.compile(profile.code_regex) if profile.code_regex else None
+    except re.error as e:
+        raise _SchemaError(f"code_regex không hợp lệ: {e}") from e
     codes = sorted({m.group(0) for s in _strings(data) for m in code_re.finditer(s)}) if code_re else []
     facts.extend(_fact(doc, "tree_code", c, {"code": c}) for c in codes)
     return facts

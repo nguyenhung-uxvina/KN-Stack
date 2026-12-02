@@ -101,7 +101,7 @@ def test_bom_rows(tmp_path):
     assert facts[0].value["cells"] == ["01", "99.XX-00.00.01", "Cum gia 1", "02"]
     assert facts[1].value["cells"][-1] == "01"
     assert facts[0].locator.sheet == 3 and facts[0].locator.handle
-    assert facts[0].fact_id.endswith(":row0")
+    assert facts[0].fact_id.endswith(":row000")
 
 
 def test_bom_none_when_range_unset_or_no_frame(tmp_path):
@@ -130,3 +130,97 @@ def test_extract_all_includes_tree_and_bom_only_on_bom_sheet(tmp_path):
     f2 = extract_all(p2)
     assert [f.kind for f in f2 if f.kind.startswith("tree_")] == ["tree_error"]
     assert _of(f2, "bom_row") == []
+
+
+def _edit_tree(p, fn):
+    data = json.loads(_tree_path(p).read_text(encoding="utf-8"))
+    fn(data)
+    _write_tree(p, data)
+
+
+def _single_error(facts, *needles):
+    assert [f.kind for f in facts] == ["tree_error"] and facts[0].quality == "UNREADABLE"
+    for n in needles:
+        assert n in facts[0].value["reason"]
+
+
+def test_tree_duplicate_slot_dk_vs_bk(tmp_path):
+    p = make_fake_dossier(tmp_path)
+    _edit_tree(p, lambda d: d.update(danh_muc_bang_ke={
+        "slot": 3, "ma": "99.XX-00.00.00", "ten": "Danh muc", "kho_giay": "A4"}))
+    _single_error(extract_tree(p), "3")
+
+
+def test_tree_duplicate_slot_in_cac_to(tmp_path):
+    p = make_fake_dossier(tmp_path)
+
+    def dup(d):
+        cac = d["don_vi_co_bang_ke"][0]["ban_ve_lap"]["cac_to"]
+        cac[1]["slot"] = cac[0]["slot"]
+
+    _edit_tree(p, dup)
+    _single_error(extract_tree(p), "1")
+
+
+def test_tree_duplicate_slot_two_units(tmp_path):
+    p = make_fake_dossier(tmp_path)
+
+    def dup(d):
+        u = dict(d["don_vi_co_bang_ke"][0])
+        u["ban_ve_lap"] = None
+        d["don_vi_co_bang_ke"].append(u)
+
+    _edit_tree(p, dup)
+    _single_error(extract_tree(p), "3")
+
+
+def test_tree_invalid_code_regex(tmp_path):
+    p = make_fake_dossier(tmp_path).model_copy(update={"code_regex": "99("})
+    _single_error(extract_tree(p), "code_regex")
+
+
+def test_tree_dk_ct_and_ma_fallback(tmp_path):
+    p = make_fake_dossier(tmp_path)
+
+    def edit(d):
+        d["danh_muc_bang_ke"] = {"slot": 4, "ma": "99.XX-00.00.07", "ten": "Danh muc", "kho_giay": "A3"}
+        d["ban_ve_chi_tiet_rieng"] = [{"slot": 5, "ma": "99.XX-00.00.08", "ten": "Chi tiet", "kho_giay": "A4"}]
+        for e in d["don_vi_co_bang_ke"][0]["ban_ve_lap"]["cac_to"]:
+            e.pop("ma", None)
+
+    _edit_tree(p, edit)
+    sheets = {f.locator.sheet: f.value for f in _of(extract_tree(p), "tree_sheet")}
+    assert sheets[4] == {"sheet": 4, "code": "99.XX-00.00.07", "name": "Danh muc", "paper": "A3",
+                         "sheet_no": 1, "sheet_total": 1, "doc_type": "DK"}
+    assert sheets[5]["doc_type"] == "CT" and sheets[5]["code"] == "99.XX-00.00.08"
+    assert sheets[1]["doc_type"] == "BL" and sheets[1]["code"] == "99.XX-00.00.00 BL"
+
+
+def test_row_keys_sort_in_index_order(tmp_path):
+    p = make_fake_dossier(tmp_path)
+
+    def rows(d):
+        d["don_vi_co_bang_ke"][0]["bang_ke_dong"] = [
+            {"vi_tri": i + 1, "ten": f"R{i}", "so_luong": 1} for i in range(11)]
+
+    _edit_tree(p, rows)
+    tr = sorted(_of(extract_tree(p), "tree_bom_row"), key=lambda f: f.fact_id)
+    assert [f.value["index"] for f in tr] == list(range(11))
+    import ezdxf
+    path = _bom_dxf(p)
+    doc = ezdxf.readfile(str(path))
+    for i in range(2, 11):
+        doc.modelspace().add_mtext(f"{i + 1:02d}", dxfattribs={"char_height": 50, "insert": (300, 4800 - i * 300)})
+    doc.saveas(path)
+    bom = sorted(extract_bom(p, path, 3), key=lambda f: f.fact_id)
+    assert [f.value["index"] for f in bom] == list(range(11))
+
+
+def test_bom_heading_filter_is_ascii_digit(tmp_path):
+    import ezdxf
+    p = make_fake_dossier(tmp_path)
+    path = _bom_dxf(p)
+    doc = ezdxf.readfile(str(path))
+    doc.modelspace().add_mtext("\u0663 tieu de", dxfattribs={"char_height": 50, "insert": (300, 2000)})
+    doc.saveas(path)
+    assert len(extract_bom(p, path, 3)) == 2
