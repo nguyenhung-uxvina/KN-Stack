@@ -6,10 +6,9 @@ from pathlib import Path
 
 import ezdxf
 import pymupdf as fitz
-from ezdxf.addons.drawing import Frontend, RenderContext, config, layout
-from ezdxf.addons.drawing import pymupdf as pdf_backend
 
 from hstk.profile import CombinedSet, DossierProfile, LineStyle, save_profile
+from hstk.render import render_sheet_pdf
 
 UPM = 20  # drawing units per mm
 FRAMES = {"A3": (8400, 5940), "A4": (4200, 5940)}  # landscape / portrait
@@ -79,16 +78,9 @@ def _bom_table(doc, qty_mismatch: bool) -> None:
                 msp.add_mtext(text, dxfattribs={"char_height": SMALL_H, "insert": (x, BOM_Y0 - i * BOM_DY)})
 
 
-def _pdf(doc, paper: str, path: Path) -> None:
-    ctx = RenderContext(doc)
-    backend = pdf_backend.PyMuPdfBackend()
-    cfg = config.Configuration(background_policy=config.BackgroundPolicy.WHITE,
-                               color_policy=config.ColorPolicy.BLACK)
-    Frontend(ctx, backend, config=cfg).draw_layout(doc.modelspace())
+def _pdf(dxf_path: Path, paper: str, path: Path) -> None:
     w, h = PAGES[paper]
-    page = layout.Page(w, h, layout.Units.mm, margins=layout.Margins.all(0))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(backend.get_pdf_bytes(page))
+    render_sheet_pdf(dxf_path, path, (w, h), landscape=w > h)
 
 
 def _tree(n_sheets: int) -> dict:
@@ -155,7 +147,7 @@ def make_fake_dossier(root: Path, n_sheets: int = 3, **defects) -> DossierProfil
             pdf_paper = "A4" if pdf_paper == "A3" else "A3"
         pdf_path = root / "ban_ve" / "pdf" / f"{stem}.pdf"
         if defects.get("missing_pdf") != n:
-            _pdf(doc, pdf_paper, pdf_path)
+            _pdf(root / "ban_ve" / "dxf" / f"{stem}.dxf", pdf_paper, pdf_path)
             pdf_paths.append(pdf_path)
         ox, oy = comb.origin(n)
         for e in doc.modelspace():
@@ -184,7 +176,7 @@ def make_fake_dossier(root: Path, n_sheets: int = 3, **defects) -> DossierProfil
     _populate(ref, dict(paper="A3", code=ref_code, name="TAI LIEU THAM KHAO", no=1, total=1), note=None)
     (root / "tham_khao").mkdir(exist_ok=True)
     ref.saveas(root / "tham_khao" / "01_tk.dxf")
-    _pdf(ref, "A3", root / "tham_khao" / "01_tk.pdf")
+    _pdf(root / "tham_khao" / "01_tk.dxf", "A3", root / "tham_khao" / "01_tk.pdf")
     profile = DossierProfile(
         product_name="Sản phẩm giả 99", mark="T", regulation="TT05_2026", classified_ok=True,
         hstk_version="0.1.0", active_packs=["NOI_BO_WX.json"], root=str(root.resolve()),
