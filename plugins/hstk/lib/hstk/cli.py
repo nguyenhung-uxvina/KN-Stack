@@ -72,6 +72,21 @@ def _read_packs(profile: DossierProfile):
     return packs
 
 
+def _pack_origins(profile: DossierProfile) -> dict[str, str]:
+    """pack_id -> «sha256 <12 hex>, gói của plugin | GÓI NGOÀI PLUGIN (HSTK_PACK_DIR)» for the packs just loaded."""
+    import json
+
+    from hstk.rulepack import default_pack_dir, pack_origin
+
+    pack_dir, out = default_pack_dir(), {}
+    for name in profile.active_packs:
+        try:
+            out[json.loads((pack_dir / name).read_text(encoding="utf-8"))["pack_id"]] = pack_origin(pack_dir, name)
+        except (OSError, ValueError, KeyError):
+            continue
+    return out
+
+
 def _read_tied_profile(root: Path) -> DossierProfile:
     """The profile of root, refused when its stored root points at another folder."""
     profile = _read_profile(root)
@@ -112,7 +127,7 @@ def run(root: Path, run_id: str):
     facts = extract_all(profile)
     result = run_audit(profile, facts, packs)
     result.findings = apply_waivers(result.findings, waivers)
-    paths = write_run(profile, facts, result, run_id, packs, waivers, checks)
+    paths = write_run(profile, facts, result, run_id, packs, waivers, checks, _pack_origins(profile))
     return profile, result, packs, paths, checks
 
 

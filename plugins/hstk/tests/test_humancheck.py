@@ -164,3 +164,71 @@ def test_report_escapes_checker_name(tmp_path, monkeypatch):
     assert _check(root, A9, by="A | B") == 0
     md = _audit(root, "e")
     assert "kiểm bởi A " + chr(92) + "| B" in md
+
+
+# ---- A4: a check is bound to the edition and text of the clause it was recorded for -------------
+
+def _rebuilt_pack_dir(tmp_path, name, scope=None, edition=None):
+    """A consistent approved pack dir whose HUMAN_A9 clause has another scope (and/or whose pack edition changed)."""
+    from audit_helpers import consistent_pack_dir
+
+    def mutate(pack):
+        if pack["pack_id"] != "NOI_BO_WX":
+            return
+        for c in pack["clauses"]:
+            if c["clause_id"] == A9 and scope:
+                c["scope"] = scope
+        if edition:
+            pack["edition"] = edition
+
+    return consistent_pack_dir(tmp_path / name, mutate=mutate)
+
+
+def test_record_stores_edition_and_clause_hash(tmp_path, monkeypatch):
+    from hstk.rulepack import load_packs
+    from hstk import packcheck
+
+    root = _setup(tmp_path, monkeypatch)
+    assert _check(root, A9) == 0
+    (check,) = load_checks(root)
+    clause = next(c for c in load_packs(approved_pack_dir(tmp_path / "x"), ["NOI_BO_WX.json"])[0].clauses
+                  if c.clause_id == A9)
+    assert check.pack_edition == "2026.2"
+    assert check.clause_sha256 == packcheck.clause_sha256(clause.model_dump(mode="json"))
+
+
+def test_check_does_not_apply_after_the_clause_scope_changes(tmp_path, monkeypatch, capsys):
+    root = _setup(tmp_path, monkeypatch)
+    assert _check(root, A9) == 0
+    _audit(root, "a")
+    assert "đã kiểm đạt: 1" in capsys.readouterr().out
+    monkeypatch.setenv("HSTK_PACK_DIR", str(_rebuilt_pack_dir(tmp_path, "packs_b", scope="A9: phạm vi mới")))
+    md = _audit(root, "b")
+    assert "đã kiểm đạt: 0" in capsys.readouterr().out
+    assert A9 in _section(md, "Mục kiểm có người còn mở")
+    assert A9 not in _section(md, "Mục kiểm có người đã kiểm: đạt")
+    assert A9 in _section(md, "Kết quả kiểm có người không còn áp dụng")
+
+
+def test_check_does_not_apply_after_the_pack_edition_changes(tmp_path, monkeypatch, capsys):
+    root = _setup(tmp_path, monkeypatch)
+    assert _check(root, A9) == 0
+    monkeypatch.setenv("HSTK_PACK_DIR", str(_rebuilt_pack_dir(tmp_path, "packs_c", edition="2026.3")))
+    md = _audit(root, "c")
+    assert "đã kiểm đạt: 0" in capsys.readouterr().out
+    assert A9 in _section(md, "Kết quả kiểm có người không còn áp dụng")
+
+
+def test_record_without_binding_fields_is_not_counted(tmp_path, monkeypatch, capsys):
+    root = _setup(tmp_path, monkeypatch)
+    assert _check(root, A9) == 0
+    path = root / CHECK_FILE
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    for row in rows:
+        del row["pack_edition"], row["clause_sha256"]  # a record made before the binding existed
+    path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    assert load_checks(root)[0].pack_edition == ""
+    md = _audit(root, "d")
+    assert "đã kiểm đạt: 0" in capsys.readouterr().out
+    assert A9 in _section(md, "Kết quả kiểm có người không còn áp dụng")
+    assert A9 in _section(md, "Mục kiểm có người còn mở")

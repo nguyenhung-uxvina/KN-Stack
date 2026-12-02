@@ -224,8 +224,27 @@ def cmd_list(pack_arg: str | None) -> int:
 
 # ---- luat diff -------------------------------------------------------------------------------------
 
-def _reference_decisions(paths: Paths) -> tuple[str, list[dict], Path] | None:
-    """The newest edition (numeric order) with at least one APPROVED decision: (edition, decisions, file)."""
+def _decision_rows(data: dict, f: Path) -> list[dict]:
+    """The decisions of an approvals file, each a JSON object with a clause_id; a malformed file is refused."""
+    rows = data.get("decisions", [])
+    if not isinstance(rows, list) or not all(isinstance(d, dict) and isinstance(d.get("clause_id"), str) for d in rows):
+        raise LuatError(f"Tệp duyệt {f.name} sai dạng: «decisions» phải là danh sách đối tượng, mỗi đối tượng có clause_id.")
+    return rows
+
+
+def _approvals_file(f: Path, name: str) -> tuple[dict, list[dict]]:
+    """(data, decisions) of an approvals file of pack name; refused when malformed or of another pack."""
+    data = _read_json(f, "Tệp duyệt")
+    if data.get("pack_id") != name:
+        raise LuatError(f"Tệp duyệt {f.name} thuộc gói {data.get('pack_id')}, không phải gói {name}.")
+    if not isinstance(data.get("edition"), str) or not data["edition"].strip():
+        raise LuatError(f"Tệp duyệt {f.name} thiếu «edition» (ấn bản).")
+    return data, _decision_rows(data, f)
+
+
+def _reference_decisions(paths: Paths, edition: str) -> tuple[str, list[dict], Path] | None:
+    """The newest edition (numeric order) STRICTLY OLDER than edition with at least one APPROVED decision, searched
+    in the approvals file and in the history folder: (edition, decisions, file)."""
     files = []
     if paths.approvals.is_file():
         files.append(paths.approvals)
@@ -233,15 +252,14 @@ def _reference_decisions(paths: Paths) -> tuple[str, list[dict], Path] | None:
         files += sorted(paths.history.glob(f"{paths.name}-*.json"))
     best = None
     for f in files:
-        data = _read_json(f, "Tệp duyệt")
-        if data.get("pack_id") != paths.name:
-            raise LuatError(f"Tệp duyệt {f.name} thuộc gói {data.get('pack_id')}, không phải gói {paths.name}.")
-        decisions = data.get("decisions", [])
+        data, decisions = _approvals_file(f, paths.name)
         if not any(d.get("status") == "APPROVED" for d in decisions):
             continue
-        key = _edition_key(data.get("edition", ""))
+        key = _edition_key(data["edition"])
+        if key >= _edition_key(edition):
+            continue
         if best is None or key > best[0]:
-            best = (key, str(data.get("edition")), decisions, f)
+            best = (key, str(data["edition"]), decisions, f)
     return None if best is None else best[1:]
 
 
@@ -265,19 +283,41 @@ def classify_diff(clauses: list[dict], ref_edition: str | None, ref_decisions: l
     return out
 
 
+def current_decision_state(clause: dict, decision: dict | None) -> str:
+    """The CEO's decision on this edition of the clause: «chưa quyết», «đã duyệt», «đã bác» or «đổi sau khi duyệt»."""
+    if decision is None:
+        return "chưa quyết"
+    if decision.get("clause_sha256") != _packgen().clause_sha256(clause):
+        return "đổi sau khi duyệt"
+    return "đã duyệt" if decision.get("status") == "APPROVED" else "đã bác"
+
+
+def _current_decisions(paths: Paths, edition: str) -> dict[str, dict]:
+    """Decisions recorded for exactly this edition (none when the approvals file is of another edition)."""
+    if not paths.approvals.is_file():
+        return {}
+    data, decisions = _approvals_file(paths.approvals, paths.name)
+    return {d["clause_id"]: d for d in decisions} if data["edition"] == edition else {}
+
+
 def cmd_diff(pack_arg: str) -> int:
     paths = _paths(pack_arg)
     pack = _read_json(paths.pack, "Gói")
-    ref = _reference_decisions(paths)
+    edition = str(pack.get("edition"))
+    ref = _reference_decisions(paths, edition)
     if ref is None:
-        print(f"Gói {paths.name} ấn bản {pack.get('edition')}: chưa có ấn bản nào được duyệt; mọi điều khoản là «thêm».")
+        print(f"Gói {paths.name} ấn bản {edition}: chưa có ấn bản cũ hơn nào được duyệt; mọi điều khoản là «thêm».")
         result = classify_diff(pack.get("clauses", []), None, [])
     else:
-        edition, decisions, f = ref
-        print(f"Gói {paths.name} ấn bản {pack.get('edition')} so với ấn bản đã duyệt gần nhất {edition} ({f.name}).")
-        result = classify_diff(pack.get("clauses", []), edition, decisions)
+        ref_edition, decisions, f = ref
+        print(f"Gói {paths.name} ấn bản {edition} so với ấn bản cũ hơn đã duyệt gần nhất {ref_edition} ({f.name}).")
+        result = classify_diff(pack.get("clauses", []), ref_edition, decisions)
+    current = _current_decisions(paths, edition)
+    by_id = {c["clause_id"]: c for c in pack.get("clauses", [])}
+    print("So với ấn bản cũ | Điều khoản | Quyết định của CEO cho ấn bản này")
     for label, cid in result:
-        print(f"{label} | {cid}")
+        state = current_decision_state(by_id[cid], current.get(cid)) if cid in by_id else "—"
+        print(f"{label} | {cid} | {state}")
     tally = {k: sum(1 for lab, _ in result if lab == k) for k in ("thêm", "đổi", "bỏ", "không đổi")}
     print("Tổng: " + ", ".join(f"{k} {v}" for k, v in tally.items()))
     return 0

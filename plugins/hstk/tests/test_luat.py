@@ -107,11 +107,22 @@ def edit_entry(packs: Path, clause_id: str, **fields) -> None:
 
 
 def labels(out: str) -> dict[str, str]:
+    """clause_id -> label of the first column of the diff table (the header row has no clause id)."""
     found = {}
     for line in out.splitlines():
-        if " | " in line:
-            label, cid = line.split(" | ", 1)
-            found[cid.strip()] = label.strip()
+        cols = [c.strip() for c in line.split(" | ")]
+        if len(cols) == 3 and ":" in cols[1]:
+            found[cols[1]] = cols[0]
+    return found
+
+
+def decisions_col(out: str) -> dict[str, str]:
+    """clause_id -> the CEO's decision on this edition (third column of the diff table)."""
+    found = {}
+    for line in out.splitlines():
+        cols = [c.strip() for c in line.split(" | ")]
+        if len(cols) == 3 and ":" in cols[1]:
+            found[cols[1]] = cols[2]
     return found
 
 
@@ -181,7 +192,7 @@ def test_diff_against_approved_edition(packs, capsys):
 
 def test_diff_without_any_approved_edition(packs, capsys):
     code, out, _ = run(["diff", TT05], capsys)
-    assert code == 0 and "chưa có ấn bản nào được duyệt" in out
+    assert code == 0 and "chưa có ấn bản cũ hơn nào được duyệt" in out
     assert set(labels(out).values()) == {"thêm"} and len(labels(out)) == 12
 
 
@@ -194,11 +205,22 @@ def test_diff_reports_removed_clause(packs, capsys):
     assert labels(out)["NOI_BO_WX:HUMAN_F4"] == "bỏ" and "bỏ 1" in out
 
 
-def test_diff_uses_clause_hash_of_the_approved_edition(packs, capsys):
-    code, _, _ = run(["approve", NOI_BO, "--all", "--by", "CEO", "--note", "duyệt cả gói"], capsys)
-    assert code == 0
+def _reference_file(packs: Path, edition: str, hashed: bool, where: str = "approvals") -> None:
+    """An approvals file of an older edition approving every clause now in the pack (with its hash when hashed)."""
+    pack = json.loads((packs / "NOI_BO_WX.json").read_text(encoding="utf-8"))
+    rows = [{"clause_id": c["clause_id"], "status": "APPROVED", "approved_by": "CEO", "decided_on": "2026-12-03",
+             "note": "x", **({"clause_sha256": packgen.clause_sha256(c)} if hashed else {})} for c in pack["clauses"]]
+    data = json.dumps({"pack_id": NOI_BO, "edition": edition, "decisions": rows}, ensure_ascii=False)
+    folder = packs / "approvals" if where == "approvals" else packs / "approvals" / "_lich_su"
+    folder.mkdir(exist_ok=True)
+    name = "NOI_BO_WX.json" if where == "approvals" else f"NOI_BO_WX-{edition}.json"
+    (folder / name).write_text(data, encoding="utf-8")
+
+
+def test_diff_uses_clause_hash_of_the_older_approved_edition(packs, capsys):
+    _reference_file(packs, "2026.1", hashed=True)
     _, out, _ = run(["diff", NOI_BO], capsys)
-    assert set(labels(out).values()) == {"không đổi"}  # compared with the edition just approved (2026.2)
+    assert set(labels(out).values()) == {"không đổi"}
     path = packs / "NOI_BO_WX.json"  # an edit that the generator did not make: the hash no longer matches
     data = json.loads(path.read_text(encoding="utf-8"))
     next(c for c in data["clauses"] if c["clause_id"] == "NOI_BO_WX:HUMAN_F4")["scope"] += " (sửa)"
@@ -208,31 +230,53 @@ def test_diff_uses_clause_hash_of_the_approved_edition(packs, capsys):
     assert got["NOI_BO_WX:HUMAN_F4"] == "đổi" and sum(v == "đổi" for v in got.values()) == 1
 
 
-def test_diff_edition_order_is_numeric(packs, capsys):
-    def approvals(edition, cid):
-        return {"pack_id": NOI_BO, "edition": edition, "decisions": [
-            {"clause_id": cid, "status": "APPROVED", "approved_by": "CEO", "decided_on": "2026-12-03", "note": "x"}]}
-
-    (packs / "approvals" / "_lich_su").mkdir()
-    (packs / "approvals" / "NOI_BO_WX.json").write_text(
-        json.dumps(approvals("2026.9", "NOI_BO_WX:HUMAN_F4")), encoding="utf-8")
-    (packs / "approvals" / "_lich_su" / "NOI_BO_WX-2026.10.json").write_text(
-        json.dumps(approvals("2026.10", "NOI_BO_WX:HUMAN_F3")), encoding="utf-8")
+def test_diff_reference_is_older_than_the_pack_even_after_approving_the_pack_edition(packs, capsys):
+    # A1: approving one clause of 2026.2 must not turn 2026.2 into its own reference
+    code, _, _ = run(["approve", NOI_BO, "--clause", "NOI_BO_WX:ABSENT_DOC_REF", "--by", "CEO", "--note", "ok"], capsys)
+    assert code == 0
     code, out, _ = run(["diff", NOI_BO], capsys)
-    got = labels(out)
-    assert code == 0 and "ấn bản đã duyệt gần nhất 2026.10" in out
-    assert got["NOI_BO_WX:HUMAN_F3"] == "không đổi" and got["NOI_BO_WX:HUMAN_F4"] == "thêm"
+    assert code == 0 and "ấn bản cũ hơn đã duyệt gần nhất 2026.1" in out
+    assert "Tổng: thêm 5, đổi 4, bỏ 0, không đổi 30" in out
+    col = decisions_col(out)
+    assert col["NOI_BO_WX:ABSENT_DOC_REF"] == "đã duyệt"
+    assert {v for k, v in col.items() if k != "NOI_BO_WX:ABSENT_DOC_REF"} == {"chưa quyết"}
+
+
+def test_diff_second_column_rejected_and_changed_after_approval(packs, capsys):
+    run(["approve", NOI_BO, "--clause", "NOI_BO_WX:HUMAN_F4", "--by", "CEO", "--note", "ok"], capsys)
+    run(["approve", NOI_BO, "--clause", "NOI_BO_WX:HUMAN_F3", "--reject", "--by", "CEO", "--note", "bác"], capsys)
+    path = packs / "NOI_BO_WX.json"  # a clause edited by hand after the CEO approved it
+    data = json.loads(path.read_text(encoding="utf-8"))
+    next(c for c in data["clauses"] if c["clause_id"] == "NOI_BO_WX:HUMAN_F4")["scope"] += " (sửa)"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    _, out, _ = run(["diff", NOI_BO], capsys)
+    col = decisions_col(out)
+    assert col["NOI_BO_WX:HUMAN_F4"] == "đổi sau khi duyệt" and col["NOI_BO_WX:HUMAN_F3"] == "đã bác"
+    assert col["NOI_BO_WX:HUMAN_F2"] == "chưa quyết"
+
+
+def test_diff_edition_order_is_numeric(packs, capsys):
+    _reference_file(packs, "2025.9", hashed=False)
+    _reference_file(packs, "2025.10", hashed=False, where="_lich_su")  # string order would put 2025.9 last
+    code, out, _ = run(["diff", NOI_BO], capsys)
+    assert code == 0 and "ấn bản cũ hơn đã duyệt gần nhất 2025.10" in out
+
+
+def test_diff_ignores_editions_not_older_than_the_pack(packs, capsys):
+    _reference_file(packs, "2026.9", hashed=True)  # newer than the pack (2026.2): no reference
+    _, out, _ = run(["diff", NOI_BO], capsys)
+    assert "chưa có ấn bản cũ hơn nào được duyệt" in out and set(labels(out).values()) == {"thêm"}
 
 
 def test_diff_revised_in_compared_numerically(packs, capsys):
-    # reference 2026.9 without hashes; a clause revised in 2026.10 is newer than it (string order would say older)
+    # reference 2025.9 without hashes; a clause revised in 2025.10 is newer than it (string order would say older)
     (packs / "approvals" / "NOI_BO_WX.json").write_text(json.dumps(
-        {"pack_id": NOI_BO, "edition": "2026.9", "decisions": [
+        {"pack_id": NOI_BO, "edition": "2025.9", "decisions": [
             {"clause_id": "NOI_BO_WX:HUMAN_F4", "status": "APPROVED", "approved_by": "CEO", "decided_on": "x", "note": "x"}]}),
         encoding="utf-8")
     path = packs / "NOI_BO_WX.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    next(c for c in data["clauses"] if c["clause_id"] == "NOI_BO_WX:HUMAN_F4")["revised_in"] = "2026.10"
+    next(c for c in data["clauses"] if c["clause_id"] == "NOI_BO_WX:HUMAN_F4")["revised_in"] = "2025.10"
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     _, out, _ = run(["diff", NOI_BO], capsys)
     assert labels(out)["NOI_BO_WX:HUMAN_F4"] == "đổi"
@@ -541,14 +585,15 @@ def test_decision_with_stale_clause_hash_is_pending_with_warning(packs, capsys):
     assert "NOI_BO_WX:HUMAN_F4" in err and "PENDING" in err
 
 
-def test_decision_without_clause_hash_still_approves(packs):
+def test_decision_without_clause_hash_fails_generation(packs):
     pack = build_noi_bo_pack.build(REPO_PACKS / "approvals" / "NOI_BO_WX.json")  # historical file, other edition
-    assert {c["approval_status"] for c in pack["clauses"]} == {"PENDING"}
+    assert {c["approval_status"] for c in pack["clauses"]} == {"PENDING"}  # a stale file is not read per decision
     old = json.loads((REPO_PACKS / "approvals" / "NOI_BO_WX.json").read_text(encoding="utf-8"))
-    old["edition"] = "2026.2"  # same edition, decisions without a hash behave as before
+    old["edition"] = "2026.2"  # same edition: every decision must now carry the clause hash
     tmp = packs / "approvals" / "x.json"
     tmp.write_text(json.dumps(old), encoding="utf-8")
-    assert sum(c["approval_status"] == "APPROVED" for c in build_noi_bo_pack.build(tmp)["clauses"]) == 34
+    with pytest.raises(ValueError, match=r"NOI_BO_WX:ABSENT_DOC_REF.*clause_sha256"):
+        build_noi_bo_pack.build(tmp)
 
 
 # ---- repo state and generators ---------------------------------------------------------------------

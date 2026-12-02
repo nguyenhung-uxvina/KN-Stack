@@ -81,8 +81,21 @@ def _write_approvals(path, decisions, edition="2026.2"):
                                ensure_ascii=False), encoding="utf-8")
 
 
-def _decision(cid, status="APPROVED"):
-    return {"clause_id": cid, "status": status, "approved_by": "CEO", "decided_on": "2026-12-02", "note": "x"}
+def _clause_hash(cid):
+    """Hash of the clause as the generator makes it (a stand-in for what `luat approve` records)."""
+    import tempfile
+
+    builder = _builder()
+    with tempfile.TemporaryDirectory() as d:
+        clauses = {c["clause_id"]: c for c in builder.build(Path(d) / "khong_co.json")["clauses"]}
+    return builder.packgen.clause_sha256(clauses[cid]) if cid in clauses else "0" * 64
+
+
+def _decision(cid, status="APPROVED", sha=True):
+    d = {"clause_id": cid, "status": status, "approved_by": "CEO", "decided_on": "2026-12-02", "note": "x"}
+    if sha:
+        d["clause_sha256"] = _clause_hash(cid)
+    return d
 
 
 def test_repo_pack_is_2026_2_and_all_pending_because_approvals_are_2026_1():

@@ -9,7 +9,7 @@ import hstk
 from hstk.contracts import (ApprovalStatus, CheckKind, Fact, Finding, Result, RulePack,
                             SafeState, Waiver)
 from hstk.engine import AuditResult
-from hstk.humancheck import HumanCheck
+from hstk.humancheck import HumanCheck, check_applies, clause_bindings
 from hstk.profile import PROFILE_DIR, DossierProfile
 from hstk.rulepack import source_unverified
 
@@ -30,10 +30,13 @@ class Counts:
     pending_source: int = 0
 
 
-def _checks_by_open_clause(result: AuditResult, checks: list[HumanCheck] | None) -> dict[str, HumanCheck]:
-    """Recorded checks whose clause is among the human items of this run (the others no longer apply)."""
+def _checks_by_open_clause(result: AuditResult, checks: list[HumanCheck] | None,
+                           packs: list[RulePack], mark: str) -> dict[str, HumanCheck]:
+    """Recorded checks that count: the clause is among the human items of this run and the check was recorded for
+    this edition and this text of it (the others no longer apply)."""
     ids = {h.clause_id for h in result.human_items}
-    return {c.clause_id: c for c in checks or [] if c.clause_id in ids}
+    bindings = clause_bindings(packs, mark)
+    return {c.clause_id: c for c in checks or [] if c.clause_id in ids and check_applies(c, bindings)}
 
 
 def pending_source_clauses(packs: list[RulePack], mark: str) -> list:
@@ -45,7 +48,7 @@ def pending_source_clauses(packs: list[RulePack], mark: str) -> list:
 def counts(result: AuditResult, packs: list[RulePack], mark: str,
            checks: list[HumanCheck] | None = None) -> Counts:
     fails = [f for f in result.findings if f.result == Result.FAIL]
-    done = _checks_by_open_clause(result, checks)
+    done = _checks_by_open_clause(result, checks, packs, mark)
     unruled_ids = {c.clause_id for c in result.unruled}
     crashed = [f for f in result.findings
                if f.state == SafeState.NEEDS_RULE_REVIEW and f.clause_id not in unruled_ids]
@@ -139,7 +142,7 @@ def _table(findings: list[Finding], basis: dict[str, str]) -> list[str]:
 
 def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
                     packs: list[RulePack], waivers: list[Waiver],
-                    checks: list[HumanCheck] | None = None) -> str:
+                    checks: list[HumanCheck] | None = None, origins: dict[str, str] | None = None) -> str:
     c = counts(result, packs, profile.mark, checks)
     ban = banner(c, result.clauses_run)
     out = [f"# Báo cáo rà soát hồ sơ — {run_id}", "", *([f"**{ban}**", ""] if ban else []),
@@ -153,7 +156,8 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
         ok = sum(1 for x in machine if x.approval_status == ApprovalStatus.APPROVED)
         sources = (f"; nguồn đã đối chiếu {sum(1 for x in p.clauses if not source_unverified(x))}/{len(p.clauses)}"
                    if p.requires_source_verification else "")
-        out.append(f"| Gói luật | {p.pack_id} edition {p.edition} (luật máy đã duyệt {ok}/{len(machine)}{sources}) |")
+        origin = f"; tệp gói {origins[p.pack_id]}" if origins and p.pack_id in origins else ""
+        out.append(f"| Gói luật | {p.pack_id} edition {p.edition} (luật máy đã duyệt {ok}/{len(machine)}{sources}{origin}) |")
     out += ["", *summary_lines(c)]
     if (n := pending_note(c, result.clauses_run)):
         out += ["", n]
@@ -168,7 +172,7 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
 
     other = [f for f in result.findings
              if f.state in (SafeState.NEEDS_EVIDENCE, SafeState.NEEDS_RULE_REVIEW)]
-    done = _checks_by_open_clause(result, checks)
+    done = _checks_by_open_clause(result, checks, packs, profile.mark)
     by_clause = {h.clause_id: h for h in result.human_items}
 
     def _checked(c: HumanCheck) -> str:
@@ -193,9 +197,10 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
     out += ["", "## Mục kiểm có người đã kiểm: đạt", ""]
     out += [_checked(c) for c in passed] or ["Không có."]
 
-    no_longer_applicable = [c for c in checks or [] if c.clause_id not in by_clause]
+    no_longer_applicable = [c for c in checks or [] if done.get(c.clause_id) is not c]
     out += ["", "## Kết quả kiểm có người không còn áp dụng", "",
-            "Điều khoản không còn chạy (gói luật đổi hoặc chưa duyệt), kết quả không được tính:", ""]
+            "Điều khoản không còn chạy, hoặc đã đổi nội dung hay ấn bản sau khi kiểm (hoặc kết quả ghi trước khi có "
+            "ràng buộc này), kết quả không được tính:", ""]
     out += [f"- {c.clause_id}: {c.result} — {_cell(c.checked_by)}, {c.checked_on}: {_cell(c.note)}" for c in no_longer_applicable] or ["Không có."]
 
     out += ["", "## Phát hiện đã giữ nguyên", ""]
@@ -218,7 +223,7 @@ def _jsonl(rows: list[dict]) -> str:
 
 def write_run(profile: DossierProfile, facts: list[Fact], result: AuditResult, run_id: str,
               packs: list[RulePack], waivers: list[Waiver],
-              checks: list[HumanCheck] | None = None) -> dict[str, Path]:
+              checks: list[HumanCheck] | None = None, origins: dict[str, str] | None = None) -> dict[str, Path]:
     validate_run_id(run_id)
     base = Path(profile.root) / PROFILE_DIR
     paths = {
@@ -233,6 +238,6 @@ def write_run(profile: DossierProfile, facts: list[Fact], result: AuditResult, r
         encoding="utf-8", newline="\n")
     paths["findings"].write_text(
         _jsonl([f.model_dump(mode="json") for f in result.findings]), encoding="utf-8", newline="\n")
-    paths["report"].write_text(render_markdown(profile, result, run_id, packs, waivers, checks),
+    paths["report"].write_text(render_markdown(profile, result, run_id, packs, waivers, checks, origins),
                                encoding="utf-8", newline="\n")
     return paths

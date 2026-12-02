@@ -160,8 +160,12 @@ def test_deterministic_order():
 
 def test_load_packs(tmp_path, monkeypatch):
     pack = _pack(_clause())
-    (tmp_path / "P.json").write_text(pack.model_dump_json(), encoding="utf-8")
-    assert load_packs(tmp_path, ["P.json"]) == [pack]
+    pending = _pack(_clause(approval=ApprovalStatus.PENDING))
+    (tmp_path / "P.json").write_text(pending.model_dump_json(), encoding="utf-8")
+    assert load_packs(tmp_path, ["P.json"]) == [pending]
+    (tmp_path / "P.json").write_text(pack.model_dump_json(), encoding="utf-8")  # APPROVED by hand: refused (A3)
+    with pytest.raises(ValueError, match="C1"):
+        load_packs(tmp_path, ["P.json"])
     with pytest.raises(FileNotFoundError, match="Q.json"):
         load_packs(tmp_path, ["Q.json"])
     assert [c.clause_id for c in runnable_clauses([pack], "T")] == ["C1"]

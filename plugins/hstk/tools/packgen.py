@@ -1,8 +1,13 @@
 """Shared pieces of the rule-pack generators: merge source quotes, merge the CEO's decisions, write the file."""
-import hashlib
 import json
 import sys
 from pathlib import Path
+
+_LIB = str(Path(__file__).resolve().parents[1] / "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+from hstk.packcheck import (CHANGED, CLAUSE_HASH_KEYS, NO_PERSON, clause_sha256, content_sha256,  # noqa: E402,F401
+                            verified_problem)
 
 NOT_VERIFIED = "CHƯA ĐỐI CHIẾU"
 CHANGED_LABEL = "CHƯA ĐỐI CHIẾU (nội dung đã đổi sau lần đối chiếu)"
@@ -11,8 +16,6 @@ DIFF_LABEL = "LỆCH BẢN GỐC, chưa đối chiếu lại"
 STATUSES = ("UNVERIFIED", "VERIFIED", "DIFF")
 ENTRY_KEYS = ("clause_id", "source_ref", "page", "quote", "content_sha256", "status")
 DECISION_KEYS = ("clause_id", "status", "approved_by", "decided_on")
-NO_PERSON = "thiếu người/ngày đối chiếu"
-CHANGED = "nội dung đã đổi sau lần đối chiếu"
 
 
 def read_json(path: Path) -> dict | None:
@@ -23,41 +26,10 @@ def read_json(path: Path) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def content_sha256(source_ref: str, page: int, quote: str, segments: list | None = None) -> str:
-    """Hash of everything a verifier checks against the original: reference, page, quote and the
-    reference and page of each segment, in order (an entry without segments hashes the first three only)."""
-    text = source_ref + "\n" + str(page) + "\n" + quote
-    for seg in segments or []:
-        text += "\n" + str(seg["ref"]) + "\n" + str(seg["page"])
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-CLAUSE_HASH_KEYS = (("kind", "check_kind"), ("rule_id", "rule_id"), ("params", "params"), ("severity", "severity"),
-                    ("marks", "applies_to_marks"), ("scope", "scope"), ("required_fact_kinds", "required_fact_kinds"),
-                    ("source_ref", "source_ref"), ("source_page", "source_page"), ("source_quote", "source_quote"))
-
-
-def clause_sha256(clause: dict) -> str:
-    """Hash of what a CEO approval covers: the generated clause's kind, rule, parameters, severity, marks, scope,
-    required fact kinds and source (not its approval state, test cases or verification label)."""
-    material = {name: clause.get(key) for name, key in CLAUSE_HASH_KEYS}
-    text = json.dumps(material, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def _need(d: dict, keys: tuple, what: str) -> None:
     for key in keys:
         if key not in d:
             raise ValueError(f"{what} thiếu khoá bắt buộc «{key}»")
-
-
-def verified_problem(entry: dict) -> str | None:
-    """For a VERIFIED entry: None when the verification is valid, else why it is void. Not for other statuses."""
-    if not str(entry.get("verified_by") or "").strip() or not str(entry.get("verified_on") or "").strip():
-        return NO_PERSON
-    if entry.get("verified_sha256") != entry["content_sha256"]:
-        return CHANGED
-    return None
 
 
 def _entries_by_clause(sources: dict) -> dict:
@@ -145,7 +117,10 @@ def merge_approvals(pack: dict, approvals: dict | None, sources: dict | None = N
             raise ValueError(f"Quyết định duyệt cho điều khoản không có trong gói: {d['clause_id']}")
         if d["status"] not in ("APPROVED", "REJECTED"):
             raise ValueError(f"Trạng thái duyệt không hợp lệ cho {d['clause_id']}: {d['status']}")
-        if d["status"] == "APPROVED" and d.get("clause_sha256") and d["clause_sha256"] != clause_sha256(clause):
+        if not str(d.get("clause_sha256") or "").strip():
+            raise ValueError(f"Quyết định duyệt {d['clause_id']} thiếu clause_sha256 (băm điều khoản): "
+                             "ghi quyết định bằng `luat approve`, không sửa tay.")
+        if d["status"] == "APPROVED" and d["clause_sha256"] != clause_sha256(clause):
             print(f"Cảnh báo: điều khoản {d['clause_id']} đã đổi nội dung sau quyết định duyệt (băm không khớp) "
                   "mà ấn bản không tăng; điều khoản về PENDING và chờ CEO duyệt lại.", file=sys.stderr)
             continue

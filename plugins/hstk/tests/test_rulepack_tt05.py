@@ -76,8 +76,17 @@ def _write_approvals(tmp_path, decisions, edition="2026.1", pack_id="TT05_2026")
     return path
 
 
-def _decision(cid, status="APPROVED"):
-    return {"clause_id": cid, "status": status, "approved_by": "CEO", "decided_on": "2026-12-03", "note": "x"}
+def _clause_hash(cid, sources=SOURCES):
+    """Hash of the clause as the generator makes it from these sources (what `luat approve` records)."""
+    pack = build_tt05_pack.build(Path("khong_co.json"), sources)
+    clauses = {c["clause_id"]: c for c in pack["clauses"]}
+    return packgen.clause_sha256(clauses[cid]) if cid in clauses else "0" * 64
+
+
+def _decision(cid, status="APPROVED", sources=SOURCES, clause=None):
+    d = {"clause_id": cid, "status": status, "approved_by": "CEO", "decided_on": "2026-12-03", "note": "x"}
+    d["clause_sha256"] = packgen.clause_sha256(clause) if clause is not None else _clause_hash(cid, sources)
+    return d
 
 
 def _entry(data, cid):
@@ -416,7 +425,7 @@ def test_verified_status_is_void_after_content_edit(tmp_path, field, value, caps
     err = capsys.readouterr().err
     assert CID in err and "Cảnh báo" in err
     with pytest.raises(ValueError, match=CID):
-        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID)]), sources)
+        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID, sources=sources)]), sources)
 
 
 @pytest.mark.parametrize("who", ["verified_by", "verified_on"])
@@ -430,7 +439,7 @@ def test_verified_without_person_or_date_is_not_verified(tmp_path, who, blank, c
     assert clause["source_verified"] == "CHƯA ĐỐI CHIẾU (thiếu người/ngày đối chiếu)"
     assert "None" not in clause["source_verified"] and CID in capsys.readouterr().err
     with pytest.raises(ValueError, match=CID):
-        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID)]), sources)
+        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID, sources=sources)]), sources)
 
 
 def test_verified_without_verified_sha256_is_not_verified(tmp_path):
@@ -438,23 +447,23 @@ def test_verified_without_verified_sha256_is_not_verified(tmp_path):
     clause = {c["clause_id"]: c for c in build_tt05_pack.build(tmp_path / "x.json", sources)["clauses"]}[CID]
     assert clause["source_verified"].startswith(NOT_YET)
     with pytest.raises(ValueError, match=CID):
-        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID)]), sources)
+        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID, sources=sources)]), sources)
 
 
 # ---- approvals and source verification ---------------------------------------------------------
 
 @pytest.mark.parametrize("status", ["UNVERIFIED", "DIFF"])
 def test_unverified_source_blocks_approval(tmp_path, status):
-    approvals = _write_approvals(tmp_path, [_decision(CID)])
     sources = _write_sources(tmp_path, _verify(CID, by=None, on=None, sha=None, status=status))
+    approvals = _write_approvals(tmp_path, [_decision(CID, sources=sources)])
     with pytest.raises(ValueError) as exc:
         build_tt05_pack.build(approvals, sources)
     assert CID in str(exc.value) and "VERIFIED" in str(exc.value) and status in str(exc.value)
 
 
 def test_verified_source_allows_approval(tmp_path, capsys):
-    approvals = _write_approvals(tmp_path, [_decision(CID)])
     sources = _write_sources(tmp_path, _verify(CID))
+    approvals = _write_approvals(tmp_path, [_decision(CID, sources=sources)])
     by_id = {c["clause_id"]: c for c in build_tt05_pack.build(approvals, sources)["clauses"]}
     assert by_id[CID]["approval_status"] == "APPROVED" and by_id[CID]["approved_by"] == "CEO, 2026-12-03"
     assert by_id[CID]["source_verified"] == "CEO, 2026-12-03"
@@ -471,7 +480,7 @@ def test_rejected_decision_is_not_blocked_by_unverified_source(tmp_path):
 def test_approval_blocked_when_clause_has_no_source_entry():
     pack = {"pack_id": "P", "edition": "1", "requires_source_verification": True,
             "clauses": [{"clause_id": "P:1", "approval_status": "PENDING", "approved_by": None}]}
-    approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1")]}
+    approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1", clause=pack["clauses"][0])]}
     with pytest.raises(ValueError, match="P:1"):
         packgen.merge_approvals(pack, approvals, {"entries": []})
 
@@ -479,7 +488,7 @@ def test_approval_blocked_when_clause_has_no_source_entry():
 def test_approval_blocked_when_no_sources_given_for_flagged_pack():
     pack = {"pack_id": "P", "edition": "1", "requires_source_verification": True,
             "clauses": [{"clause_id": "P:1", "approval_status": "PENDING", "approved_by": None}]}
-    approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1")]}
+    approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1", clause=pack["clauses"][0])]}
     with pytest.raises(ValueError, match="P:1"):
         packgen.merge_approvals(pack, approvals, None)
     with pytest.raises(ValueError, match="P:1"):
@@ -489,7 +498,7 @@ def test_approval_blocked_when_no_sources_given_for_flagged_pack():
 def test_pack_without_flag_ignores_source_status():
     pack = {"pack_id": "P", "edition": "1", "requires_source_verification": False,
             "clauses": [{"clause_id": "P:1", "approval_status": "PENDING", "approved_by": None}]}
-    approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1")]}
+    approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1", clause=pack["clauses"][0])]}
     packgen.merge_approvals(pack, approvals, {"entries": []})
     assert pack["clauses"][0]["approval_status"] == "APPROVED"
 
@@ -538,32 +547,7 @@ def _approve(label):
     return mutate
 
 
-@pytest.mark.parametrize("label", [NOT_YET, "CHƯA ĐỐI CHIẾU (nội dung đã đổi sau lần đối chiếu)",
-                                   "LỆCH BẢN GỐC, chưa đối chiếu lại", "", "   "])
-def test_load_packs_refuses_approved_clause_with_unverified_source(tmp_path, label):
-    from hstk.rulepack import load_packs
-
-    pack_dir = _pack_dir_with(tmp_path, _approve(label))
-    with pytest.raises(ValueError, match=CID):
-        load_packs(pack_dir, ["TT05_2026.json"])
-
-
-def test_load_packs_accepts_approved_clause_with_verified_source(tmp_path):
-    from hstk.rulepack import load_packs
-
-    pack_dir = _pack_dir_with(tmp_path, _approve("CEO, 2026-12-03"))
-    assert load_packs(pack_dir, ["TT05_2026.json"])[0].clauses[0].approval_status == ApprovalStatus.APPROVED
-
-
-def test_load_packs_check_applies_only_to_flagged_packs(tmp_path):
-    from hstk.rulepack import load_packs
-
-    def mutate(data):
-        _approve(NOT_YET)(data)
-        data["requires_source_verification"] = False
-    pack_dir = _pack_dir_with(tmp_path, mutate)
-    assert load_packs(pack_dir, ["TT05_2026.json"])[0].clauses[0].approval_status == ApprovalStatus.APPROVED
-
+# The label-prefix guard of the first phase is replaced by the cross-check of load_packs (tests/test_packcheck.py).
 
 def test_cli_audit_exits_2_on_unverified_approved_clause(tmp_path, monkeypatch, capsys):
     from fake_dossier import make_fake_dossier

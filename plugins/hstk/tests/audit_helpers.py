@@ -34,76 +34,72 @@ def audit_fake(tmp_path: Path, approve_all: bool = True,
     return run_audit(profile, facts, packs)
 
 
-def approved_pack_dir(tmp_path: Path) -> Path:
-    """Copy the repo packs into tmp_path/packs_approved with every clause APPROVED (repo untouched)."""
-    import json
-    import shutil
-
-    dest = Path(tmp_path) / "packs_approved"
-    shutil.copytree(REPO_PACKS, dest)
-    for f in dest.glob("*.json"):
-        data = json.loads(f.read_text(encoding="utf-8"))
-        for c in data["clauses"]:
-            c["approval_status"] = "APPROVED"
-        f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    return dest
-
-
-def pending_pack_dir(tmp_path: Path) -> Path:
-    """Copy the repo packs into tmp_path/packs_pending with every clause PENDING (repo untouched)."""
-    import json
-    import shutil
-
-    dest = Path(tmp_path) / "packs_pending"
-    shutil.copytree(REPO_PACKS, dest)
-    for f in dest.glob("*.json"):
-        data = json.loads(f.read_text(encoding="utf-8"))
-        for c in data["clauses"]:
-            c["approval_status"] = "PENDING"
-            c["approved_by"] = None
-        f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    return dest
-
-
-def verified_pack_dir(tmp_path: Path) -> Path:
-    """Copy the repo packs into tmp_path/packs_verified: every TT05 source VERIFIED (hash bound to its content),
-    every clause of both packs APPROVED, the TT05 pack regenerated through its generator (repo untouched).
-
-    The tmp pack is deliberately NOT byte-identical to the generator output: industry code 99 of the fake
-    dossier is added to the PL3 list so that a clean dossier yields no finding. Use it read-only (the
-    `verified_packs` session fixture builds it once)."""
-    import json
-    import shutil
+def _generators():
     import sys
 
     tools = str(REPO_PACKS.parent / "tools")
     if tools not in sys.path:
         sys.path.insert(0, tools)
+    import build_noi_bo_pack
     import build_tt05_pack
     import packgen
 
-    dest = Path(tmp_path) / "packs_verified"
+    return build_noi_bo_pack, build_tt05_pack, packgen
+
+
+def consistent_pack_dir(dest: Path, *, approve: bool = True, rule_99: bool = False, mutate=None) -> Path:
+    """Copy the repo packs into dest and, through the generators, make them consistent: every TT05 source
+    VERIFIED (hash bound to its content), the CEO's decision for every clause written with the clause hash
+    (approvals file of the pack's own edition), both pack files regenerated (repo untouched).
+
+    approve=False leaves the packs as the repo has them (all PENDING). rule_99 adds industry code 99 of the fake
+    dossier to the PL3 list, so a clean dossier yields no finding (the tmp pack is then not byte-identical to the
+    generator output). mutate(pack_dict) may edit a generated pack before its decisions are recorded."""
+    import json
+    import shutil
+
+    noi_bo, tt05, packgen = _generators()
+    dest = Path(dest)
     shutil.copytree(REPO_PACKS, dest)
+    if not approve:
+        return dest
     src_path = dest / "sources" / "TT05_2026.json"
     sources = json.loads(src_path.read_text(encoding="utf-8"))
     for e in sources["entries"]:
         e.update(status="VERIFIED", verified_by="Người đối chiếu giả", verified_on="2026-12-03",
                  verified_sha256=e["content_sha256"])
-    src_path.write_text(json.dumps(sources, ensure_ascii=False, indent=2), encoding="utf-8")
-    decisions = [{"clause_id": e["clause_id"], "status": "APPROVED", "approved_by": "CEO giả",
-                  "decided_on": "2026-12-03"} for e in sources["entries"]]
-    approvals = dest / "approvals" / "TT05_2026.json"
-    approvals.parent.mkdir(exist_ok=True)
-    approvals.write_text(json.dumps({"pack_id": "TT05_2026", "edition": build_tt05_pack.EDITION,
-                                     "decisions": decisions}, ensure_ascii=False, indent=2), encoding="utf-8")
-    pack = build_tt05_pack.build(approvals, src_path)
-    for c in pack["clauses"]:  # the fake dossier uses industry code 99, which Phụ lục III does not list
-        if c["rule_id"] == "INDUSTRY_CODE_LISTED":
-            c["params"] = {**c["params"], "codes": [*c["params"]["codes"], "99"]}  # never edit the shared dict
-    packgen.dump(pack, dest / "TT05_2026.json")
-    noi_bo = dest / "NOI_BO_WX.json"
-    data = json.loads(noi_bo.read_text(encoding="utf-8"))
-    for c in data["clauses"]:
-        c["approval_status"] = "APPROVED"
-    noi_bo.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    src_path.write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    nothing = dest / "approvals" / "_khong_co.json"
+    for name, module in (("NOI_BO_WX", noi_bo), ("TT05_2026", tt05)):
+        args = (nothing, src_path) if name == "TT05_2026" else (nothing,)
+        pack = module.build(*args)
+        for c in pack["clauses"]:
+            if rule_99 and c["rule_id"] == "INDUSTRY_CODE_LISTED":
+                c["params"] = {**c["params"], "codes": [*c["params"]["codes"], "99"]}
+        if mutate:
+            mutate(pack)
+        decisions = [{"clause_id": c["clause_id"], "status": "APPROVED", "approved_by": "CEO giả",
+                      "decided_on": "2026-12-03", "note": "giả", "clause_sha256": packgen.clause_sha256(c)}
+                     for c in pack["clauses"]]
+        approvals = {"pack_id": name, "edition": pack["edition"], "decisions": decisions}
+        (dest / "approvals" / f"{name}.json").write_text(
+            json.dumps(approvals, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        packgen.merge_approvals(pack, approvals, sources if name == "TT05_2026" else None)
+        packgen.dump(pack, dest / f"{name}.json")
     return dest
+
+
+def approved_pack_dir(tmp_path: Path) -> Path:
+    """tmp_path/packs_approved: every clause of both packs APPROVED, consistently (see consistent_pack_dir)."""
+    return consistent_pack_dir(Path(tmp_path) / "packs_approved")
+
+
+def pending_pack_dir(tmp_path: Path) -> Path:
+    """tmp_path/packs_pending: the repo packs as they are (every clause PENDING; repo untouched)."""
+    return consistent_pack_dir(Path(tmp_path) / "packs_pending", approve=False)
+
+
+def verified_pack_dir(tmp_path: Path) -> Path:
+    """tmp_path/packs_verified: like approved_pack_dir plus industry code 99 in the PL3 list. Use it read-only
+    (the `verified_packs` session fixture builds it once)."""
+    return consistent_pack_dir(Path(tmp_path) / "packs_verified", rule_99=True)

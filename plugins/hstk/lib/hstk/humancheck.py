@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from hstk.contracts import CheckKind, RulePack
+from hstk.packcheck import clause_sha256
 from hstk.rulepack import runnable_clauses
 
 CHECK_FILE = Path("_hstk") / "phat_hien" / "kiem_nguoi.json"
@@ -22,6 +23,10 @@ class HumanCheck(BaseModel):
     checked_by: str
     checked_on: str
     note: str
+    # the check is about one edition of one clause: a record without these fields, or with other values than the
+    # runnable clause now has, is not counted (the person looked at a different text)
+    pack_edition: str = ""
+    clause_sha256: str = ""
 
 
 def _path(root: Path) -> Path:
@@ -43,6 +48,23 @@ def _save(root: Path, checks: list[HumanCheck]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = [c.model_dump(mode="json") for c in sorted(checks, key=lambda c: c.clause_id)]
     path.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def clause_bindings(packs: list[RulePack], mark: str) -> dict[str, tuple[str, str]]:
+    """clause_id -> (pack edition, clause hash) of each runnable HUMAN clause: what a stored check must match."""
+    out = {}
+    for p in packs:
+        for c in runnable_clauses([p], mark):
+            if c.check_kind == CheckKind.HUMAN:
+                out[c.clause_id] = (p.edition, clause_sha256(c.model_dump(mode="json")))
+    return out
+
+
+def check_applies(check: HumanCheck, bindings: dict[str, tuple[str, str]]) -> bool:
+    """True when the check was recorded for the clause exactly as it runs now (same edition and clause hash)."""
+    bound = bindings.get(check.clause_id)
+    return (bound is not None and bool(check.pack_edition) and bool(check.clause_sha256)
+            and (check.pack_edition, check.clause_sha256) == bound)
 
 
 def human_clause_ids(packs: list[RulePack], mark: str) -> set[str]:
@@ -75,8 +97,9 @@ def record_check(root: Path, clause_id: str, result: str, checked_by: str, note:
     if clause_id not in human_clause_ids(packs, profile.mark):
         raise ValueError(f"«{clause_id}» không phải điều khoản kiểm có người đang bật "
                          "(đã duyệt, thuộc gói đang dùng, áp dụng cho dấu của hồ sơ).")
+    edition, digest = clause_bindings(packs, profile.mark)[clause_id]
     check = HumanCheck(clause_id=clause_id, result=result, checked_by=checked_by,
-                       checked_on=date.today().isoformat(), note=note)
+                       checked_on=date.today().isoformat(), note=note, pack_edition=edition, clause_sha256=digest)
     kept = [c for c in load_checks(root) if c.clause_id != clause_id]
     _save(root, [*kept, check])
     return check
