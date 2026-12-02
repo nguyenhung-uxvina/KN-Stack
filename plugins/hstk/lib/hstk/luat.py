@@ -507,6 +507,8 @@ def cmd_approve(pack_arg: str, all_clauses: bool, clause_ids: list[str] | None, 
         raise LuatError("Chọn đúng một trong --all hoặc --clause <mã> ...")
     by, note = by.strip(), note.strip()
     pg = _packgen()
+    if paths.approvals.is_file():
+        _approvals_file(paths.approvals, paths.name)  # a malformed file is refused here, before the generator reads it
     current = _build(paths, quiet=True)
     by_id = {c["clause_id"]: c for c in current["clauses"]}
     targets = list(by_id) if all_clauses else list(dict.fromkeys(clause_ids))
@@ -523,12 +525,10 @@ def cmd_approve(pack_arg: str, all_clauses: bool, clause_ids: list[str] | None, 
     new = {t: {"clause_id": t, "status": status, "approved_by": by, "decided_on": today, "note": note,
                "clause_sha256": pg.clause_sha256(by_id[t])} for t in targets}
     edition = current["edition"]
-    existing = _read_json(paths.approvals, "Tệp duyệt")
+    existing, rows = _approvals_file(paths.approvals, paths.name) if paths.approvals.is_file() else (None, [])
     writes: list[tuple[Path, bytes]] = []
-    if existing is not None and existing.get("pack_id") != paths.name:
-        raise LuatError(f"Tệp duyệt {paths.approvals.name} thuộc gói {existing.get('pack_id')}, không phải gói {paths.name}.")
     if existing is not None and existing.get("edition") == edition:
-        kept = {d["clause_id"]: d for d in existing.get("decisions", [])}
+        kept = {d["clause_id"]: d for d in rows}
         kept.update(new)
         decisions = kept
     else:

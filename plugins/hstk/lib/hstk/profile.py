@@ -81,6 +81,17 @@ class DocumentEntry(BaseModel):
             raise ValueError("docx: tệp phải có đuôi .docx")
         return v
 
+    @field_validator("pdf")
+    @classmethod
+    def _pdf_path(cls, v: str | None) -> str | None:
+        if not v:
+            return v
+        if v.startswith(("/", chr(92))) or re.match(r"^[A-Za-z]:", v):
+            raise ValueError("pdf: phải là đường dẫn tương đối, không phải đường dẫn tuyệt đối")
+        if ".." in v.replace(chr(92), "/").split("/"):
+            raise ValueError("pdf: đường dẫn không được chứa '..'")
+        return v
+
     @model_validator(mode="after")
     def _bv_is_cover(self) -> "DocumentEntry":
         if self.doc_type == "BV" and self.role != "cover":

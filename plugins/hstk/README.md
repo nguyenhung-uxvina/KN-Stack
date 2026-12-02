@@ -8,7 +8,7 @@ Bản thiết kế và kế hoạch triển khai được lưu cùng hồ sơ, k
 
 Plugin nằm ở `plugins/hstk`. Trên nhánh này, `setup.sh` của nhánh chính chưa hỗ trợ plugin, nên dùng plugin bằng cách đặt `PYTHONPATH` tới `plugins/hstk/lib` (lệnh ở mục «Ba lệnh»). Ba skill `hstk-init`, `hstk-audit` và `hstk-luat` sẽ có sẵn khi nhánh được gộp vào một nền có `setup.sh` nối `plugins/*/skills`; cho tới lúc đó đọc chúng tại `plugins/hstk/skills`. Giải thích bản khuôn: `skills/hstk-shared/references/khuon-ho-so.md`.
 
-Cần Python 3.12 (đã chạy thử) với `ezdxf`, `pymupdf`, `pydantic`. Công cụ cấy lỗi (`tools/seed_defects.py`) cần thêm `lxml` chỉ cho hai loại lỗi Word (`doc_retired_term`, `cover_symbol`); chín loại còn lại chạy không cần. Bộ kiểm thử cần thêm `python-docx` và `pytest`.
+Cần Python 3.12 (đã chạy thử) với `ezdxf`, `pymupdf`, `pydantic`. Công cụ cấy lỗi (`tools/seed_defects.py`) cần thêm `lxml` chỉ cho hai loại lỗi Word (`doc_retired_term`, `cover_symbol`); chín loại còn lại chạy không cần. Bộ kiểm thử cần thêm `python-docx` và `pytest`; các bài kiểm thử cấy lỗi Word cũng cần `lxml` (không có `lxml` thì chúng bị bỏ qua).
 
 ## Ba lệnh
 
@@ -25,7 +25,7 @@ python -m hstk waive D:\ho_so_gia <mã phát hiện> --reason "lý do của CEO"
 
 ## Quy tắc duyệt luật
 
-Chỉ điều khoản có `approval_status == "APPROVED"` và nằm trong gói đang bật mới chạy. Duyệt là cửa của CEO: quyết định được ghi ở `rulepacks/approvals/<gói>.json` (mỗi điều khoản một quyết định, kèm người duyệt và ngày), chỉ quyết định của CEO mới được ghi vào đó. `tools/build_noi_bo_pack.py` đọc tệp này và gộp vào `rulepacks/<gói>.json` (điều khoản không có quyết định vẫn PENDING; quyết định cho điều khoản không có trong gói hoặc ghi cho ấn bản khác thì bộ sinh báo lỗi, nên ấn bản mới không thừa hưởng duyệt cũ). Không ai sửa tay `approval_status` trong gói và tác tử không tự sửa tệp duyệt. Gói `NOI_BO_WX` ấn bản 2026.1 đã được CEO duyệt theo lô ngày 02/12/2026. Khi không điều khoản nào chạy, báo cáo mở đầu bằng biểu ngữ «CHƯA CÓ LUẬT NÀO CHẠY»: đó không phải là «hồ sơ đạt». Thư mục gói có thể đổi bằng biến `HSTK_PACK_DIR`.
+Chỉ điều khoản có `approval_status == "APPROVED"` và nằm trong gói đang bật mới chạy. Duyệt là cửa của CEO: quyết định được ghi ở `rulepacks/approvals/<gói>.json` (mỗi điều khoản một quyết định, kèm người duyệt và ngày), chỉ quyết định của CEO mới được ghi vào đó. `tools/build_noi_bo_pack.py` đọc tệp này và gộp vào `rulepacks/<gói>.json` (điều khoản không có quyết định vẫn PENDING; quyết định cho điều khoản không có trong gói thì bộ sinh báo lỗi; tệp duyệt của ấn bản khác thì bộ sinh in cảnh báo và đặt mọi điều khoản về PENDING, nên ấn bản mới không thừa hưởng duyệt cũ; mọi quyết định của đúng ấn bản phải mang `clause_sha256`). Không ai sửa tay `approval_status` trong gói và tác tử không tự sửa tệp duyệt. Khi nạp gói, `load_packs` đối chiếu từng điều khoản APPROVED với tệp duyệt (cùng ấn bản, đúng băm điều khoản) và, nếu gói đòi hoặc có tệp nguồn, với nguồn đã VERIFIED cùng trích dẫn; điều khoản nào không khớp thì gói bị từ chối (mã 2). Báo cáo ghi 12 chữ số đầu của băm tệp gói và gói của plugin hay ngoài plugin (`HSTK_PACK_DIR`). Gói `NOI_BO_WX` ấn bản 2026.1 đã được CEO duyệt theo lô ngày 02/12/2026; ấn bản 2026.2 chờ duyệt. Khi không điều khoản nào chạy, báo cáo mở đầu bằng biểu ngữ «CHƯA CÓ LUẬT NÀO CHẠY»: đó không phải là «hồ sơ đạt». Thư mục gói có thể đổi bằng biến `HSTK_PACK_DIR`.
 
 ## Lệnh `luat`: duyệt gói luật (cửa C1)
 
@@ -33,13 +33,13 @@ Dùng khi phát triển gói; các lệnh làm việc trên thư mục gói (`HS
 
 ```powershell
 python -m hstk luat list [<gói>]                       # điều khoản: mã, loại, trạng thái duyệt, trạng thái nguồn, căn cứ
-python -m hstk luat diff <gói>                         # so với ấn bản đã duyệt gần nhất: thêm, đổi, bỏ, không đổi
+python -m hstk luat diff <gói>                         # so với ấn bản cũ hơn đã duyệt gần nhất: thêm, đổi, bỏ, không đổi; cột hai: quyết định của CEO cho ấn bản này
 python -m hstk luat verify-request <gói> --pdf <PDF gốc> --out <thư mục ngoài kho>
 python -m hstk luat verify-import  <gói> <ket_qua.json> --by "Gemini (Antigravity)"
 python -m hstk luat approve <gói> (--all | --clause <mã> ...) --by CEO --note "<lời CEO>" [--reject]
 ```
 
-Trình tự: `list`, `diff`; `verify-request` lập ảnh trang và tệp yêu cầu để Antigravity so từng chữ; `verify-import` nhập kết quả (MATCH thành VERIFIED, DIFF giữ DIFF và không tự sửa `quote`); CEO duyệt; `approve` ghi quyết định vào `approvals/<gói>.json` (kèm băm điều khoản) rồi sinh lại gói. `approve` từ chối khi nguồn chưa VERIFIED hoặc thiếu `--note`. Gói đổi ấn bản: tệp duyệt cũ được chép sang `approvals/_lich_su/<gói>-<ấn bản>.json` và quyết định không được thừa hưởng. Mọi lệnh từ chối trả mã 2 và không đổi tệp nào.
+Trình tự: `list`, `diff`; `verify-request` lập ảnh trang và tệp yêu cầu để Antigravity so từng chữ; `verify-import` nhập kết quả (MATCH thành VERIFIED, DIFF giữ DIFF và không tự sửa `quote`); CEO duyệt; `approve` ghi quyết định vào `approvals/<gói>.json` (kèm băm điều khoản) rồi sinh lại gói. `approve` từ chối khi nguồn chưa VERIFIED hoặc thiếu `--note`. Gói đổi ấn bản: `luat approve` chép tệp duyệt cũ sang `approvals/_lich_su/<gói>-<ấn bản>.json` rồi chỉ ghi quyết định mới; quyết định cũ không được thừa hưởng. Tệp duyệt sai dạng (thiếu `edition`, `decisions` không phải danh sách đối tượng có `clause_id`) bị từ chối bằng một dòng. Mọi lệnh từ chối trả mã 2 và không đổi tệp nào.
 
 ## R9: không có dữ liệu sản phẩm trong kho
 

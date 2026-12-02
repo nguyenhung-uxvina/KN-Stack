@@ -262,3 +262,17 @@ def test_audit_report_lists_undeclared_word_files_and_unread_parts(tmp_path, mon
     assert "footnote" in section and "endnote" in section and "comment" in section and "SmartArt" in section
     assert text.count("SmartArt") == 1  # said once
     assert str(tmp_path) not in text
+
+
+# ---- E1: the PDF path is validated like the docx path --------------------------------------------
+
+@pytest.mark.parametrize("bad", ["/etc/x.pdf", chr(92) + "may" + chr(92) + "x.pdf", "C:/x.pdf", "../x.pdf",
+                                 "a/../../x.pdf", "a" + chr(92) + ".." + chr(92) + "x.pdf"])
+def test_pdf_path_must_be_relative_without_parent_steps(bad):
+    with pytest.raises(ValidationError, match="pdf:"):
+        DocumentEntry(doc_type="ĐK", role="body", docx="a.docx", pdf=bad)
+
+
+@pytest.mark.parametrize("good", [None, "", "tai_lieu/dkkt.pdf", "dkkt.pdf", "a..b/x.pdf"])
+def test_pdf_path_good_values_are_accepted(good):
+    assert DocumentEntry(doc_type="ĐK", role="body", docx="a.docx", pdf=good).pdf == good

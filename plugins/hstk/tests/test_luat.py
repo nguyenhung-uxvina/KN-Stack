@@ -673,3 +673,23 @@ def test_approve_refuses_when_regenerated_status_is_not_the_decision(packs, caps
     before = snapshot(packs)
     code, out, _ = run(["approve", NOI_BO, "--clause", "NOI_BO_WX:HUMAN_F4", "--by", "CEO", "--note", "x"], capsys)
     assert code == 2 and "chưa ở trạng thái APPROVED" in out and snapshot(packs) == before
+
+
+# ---- E5: a malformed approvals file is refused with one specific line -------------------------------
+
+@pytest.mark.parametrize("content,needle", [
+    ({"pack_id": NOI_BO, "edition": "2026.2", "decisions": "x"}, "«decisions» phải là danh sách đối tượng"),
+    ({"pack_id": NOI_BO, "edition": "2026.2", "decisions": ["x"]}, "mỗi đối tượng có clause_id"),
+    ({"pack_id": NOI_BO, "edition": "2026.2", "decisions": [{"status": "APPROVED"}]}, "mỗi đối tượng có clause_id"),
+    ({"pack_id": NOI_BO, "decisions": []}, "thiếu «edition»"),
+    ({"pack_id": NOI_BO, "edition": 2026, "decisions": []}, "thiếu «edition»"),
+    ({"pack_id": "KHAC", "edition": "2026.2", "decisions": []}, "thuộc gói KHAC"),
+])
+@pytest.mark.parametrize("command", [["diff", NOI_BO], ["approve", NOI_BO, "--clause", "NOI_BO_WX:HUMAN_F4",
+                                                         "--by", "CEO", "--note", "x"]])
+def test_malformed_approvals_file_is_refused(packs, capsys, content, needle, command):
+    (packs / "approvals" / "NOI_BO_WX.json").write_text(json.dumps(content), encoding="utf-8")
+    before = snapshot(packs)
+    code, out, _ = run(command, capsys)
+    assert code == 2 and needle in out and len(out.strip().splitlines()) == 1 and "Traceback" not in out
+    assert snapshot(packs) == before

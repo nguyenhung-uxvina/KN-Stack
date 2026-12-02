@@ -70,3 +70,17 @@ def test_init_skill_asks_for_documents_symbol_and_industry_code():
     init = (SKILLS / "hstk-init" / "SKILL.md").read_text(encoding="utf-8")
     for needle in ("`documents`", "`product_symbol`", "`industry_code`", "Tệp Word chưa khai trong bản khai"):
         assert needle in init, needle
+
+
+def test_wave_docs_and_skill_wording():
+    root = SKILLS.parent
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    luat = (SKILLS / "hstk-luat" / "SKILL.md").read_text(encoding="utf-8")
+    khuon = (SKILLS / "hstk-shared" / "references" / "khuon-ho-so.md").read_text(encoding="utf-8")
+    assert "đặt mọi điều khoản về PENDING" in readme and "approvals/_lich_su/" in readme and "`lxml`" in readme
+    assert "bài kiểm thử cấy lỗi Word cũng cần `lxml`" in readme
+    assert "giữ nguyên `sheet_ref_regex` cũ" in changelog and "Đợt sửa cuối" in changelog
+    assert "ĐK (điều kiện kỹ thuật)" in khuon and "đặc tính kỹ thuật" not in khuon
+    assert "hstk.packcheck.content_sha256" in luat and "ấn bản cũ hơn đã duyệt gần nhất" in luat
+    assert "Không bắt buộc chạy `diff` trước lần `approve` đầu tiên" in luat
