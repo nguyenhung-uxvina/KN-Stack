@@ -24,7 +24,7 @@ def audit_fake(tmp_path: Path, approve_all: bool = True,
     facts = extract_all(profile)
     pack_dir = REPO_PACKS
     packs = load_packs(pack_dir, PACK_NAMES)
-    if approve_all:  # in memory only; the repo file stays PENDING
+    if approve_all:  # in memory only; the repo file is not touched
         for p in packs:
             for c in p.clauses:
                 c.approval_status = ApprovalStatus.APPROVED
@@ -42,5 +42,21 @@ def approved_pack_dir(tmp_path: Path) -> Path:
         data = json.loads(f.read_text(encoding="utf-8"))
         for c in data["clauses"]:
             c["approval_status"] = "APPROVED"
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return dest
+
+
+def pending_pack_dir(tmp_path: Path) -> Path:
+    """Copy the repo packs into tmp_path/packs_pending with every clause PENDING (repo untouched)."""
+    import json
+    import shutil
+
+    dest = Path(tmp_path) / "packs_pending"
+    shutil.copytree(REPO_PACKS, dest)
+    for f in dest.glob("*.json"):
+        data = json.loads(f.read_text(encoding="utf-8"))
+        for c in data["clauses"]:
+            c["approval_status"] = "PENDING"
+            c["approved_by"] = None
         f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return dest

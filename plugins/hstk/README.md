@@ -25,7 +25,7 @@ python -m hstk waive D:\ho_so_gia <mã phát hiện> --reason "lý do của CEO"
 
 ## Quy tắc duyệt luật
 
-Chỉ điều khoản có `approval_status == "APPROVED"` và nằm trong gói đang bật mới chạy. Gói trong kho (`rulepacks/`) đều ở trạng thái PENDING; duyệt là cửa của CEO. Khi không điều khoản nào chạy, báo cáo mở đầu bằng biểu ngữ «CHƯA CÓ LUẬT NÀO CHẠY»: đó không phải là «hồ sơ đạt». Thư mục gói có thể đổi bằng biến `HSTK_PACK_DIR`.
+Chỉ điều khoản có `approval_status == "APPROVED"` và nằm trong gói đang bật mới chạy. Duyệt là cửa của CEO: quyết định được ghi ở `rulepacks/approvals/<gói>.json` (mỗi điều khoản một quyết định, kèm người duyệt và ngày), chỉ quyết định của CEO mới được ghi vào đó. `tools/build_noi_bo_pack.py` đọc tệp này và gộp vào `rulepacks/<gói>.json` (điều khoản không có quyết định vẫn PENDING; quyết định cho điều khoản không có trong gói hoặc ghi cho ấn bản khác thì bộ sinh báo lỗi, nên ấn bản mới không thừa hưởng duyệt cũ). Không ai sửa tay `approval_status` trong gói và tác tử không tự sửa tệp duyệt. Gói `NOI_BO_WX` ấn bản 2026.1 đã được CEO duyệt theo lô ngày 02/12/2026. Khi không điều khoản nào chạy, báo cáo mở đầu bằng biểu ngữ «CHƯA CÓ LUẬT NÀO CHẠY»: đó không phải là «hồ sơ đạt». Thư mục gói có thể đổi bằng biến `HSTK_PACK_DIR`.
 
 ## R9: không có dữ liệu sản phẩm trong kho
 

@@ -1,9 +1,10 @@
-"""Build rulepacks/NOI_BO_WX.json (single source for the clause texts). Usage: python build_noi_bo_pack.py [out]."""
+"""Build rulepacks/NOI_BO_WX.json (single source for the clause texts). Usage: python build_noi_bo_pack.py [out [approvals]]."""
 import json
 import sys
 from pathlib import Path
 
 DEFAULT_OUT = Path(__file__).resolve().parents[1] / "rulepacks" / "NOI_BO_WX.json"
+DEFAULT_APPROVALS = Path(__file__).resolve().parents[1] / "rulepacks" / "approvals" / "NOI_BO_WX.json"
 SRC = "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục "
 A = {
  "A1": "Số DXF = số PDF = số tờ trong JSON; tiền tố liền số",
@@ -103,18 +104,41 @@ def base(cid, scope, code, sev, rule_id, req, tcs):
       "source_verified": verified, "applies_to_marks": ["T","A","B"],
       "test_cases": [{"name": n, "expected": e, "description": d} for n,e,d in tcs],
       "approval_status": "PENDING", "approved_by": None}
-def build() -> dict:
+def merge_approvals(pack: dict, approvals_path: Path) -> None:
+    """Merge the CEO's recorded decisions (data, never a hand edit of the pack) into the clauses."""
+    path = Path(approvals_path)
+    if not path.is_file():
+        return  # no decisions recorded: every clause stays PENDING
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("pack_id") != pack["pack_id"] or data.get("edition") != pack["edition"]:
+        raise ValueError(f"Tệp duyệt {path.name} thuộc gói {data.get('pack_id')} ấn bản {data.get('edition')}, "
+                         f"không khớp gói {pack['pack_id']} ấn bản {pack['edition']}; "
+                         "ấn bản mới không được thừa hưởng quyết định duyệt của ấn bản cũ")
+    by_id = {c["clause_id"]: c for c in pack["clauses"]}
+    for d in data.get("decisions", []):
+        clause = by_id.get(d["clause_id"])
+        if clause is None:
+            raise ValueError(f"Quyết định duyệt cho điều khoản không có trong gói: {d['clause_id']}")
+        if d["status"] not in ("APPROVED", "REJECTED"):
+            raise ValueError(f"Trạng thái duyệt không hợp lệ cho {d['clause_id']}: {d['status']}")
+        clause["approval_status"] = d["status"]
+        clause["approved_by"] = f"{d['approved_by']}, {d['decided_on']}"
+
+
+def build(approvals_path: Path = DEFAULT_APPROVALS) -> dict:
     clauses = [base(f"NOI_BO_WX:{r}", s, c, sev, r, req, t) for r,c,sev,req,s,t in M]
     for code in ["A9","B2","B3","C2","D1","D2","D3","D4","D5","D6","D7","E1","E3","F1","F2","F3","F4"]:
         sev = "MINOR" if code in ("A9","C2") else "MAJOR"
         clauses.append(base(f"NOI_BO_WX:HUMAN_{code}", f"{code}: {A[code]}", code, sev, None, [], []))
     pack = {"pack_id":"NOI_BO_WX","pack_title":"Gói luật nội bộ Workshop X cho hồ sơ bản vẽ","edition":"2026.1","owner":"Workshop X","clauses":clauses}
+    merge_approvals(pack, approvals_path)
     return pack
 
 
-def main(out: Path = DEFAULT_OUT) -> None:
-    Path(out).write_text(json.dumps(build(), ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
+def main(out: Path = DEFAULT_OUT, approvals: Path = DEFAULT_APPROVALS) -> None:
+    Path(out).write_text(json.dumps(build(approvals), ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT)
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT,
+         Path(sys.argv[2]) if len(sys.argv) > 2 else DEFAULT_APPROVALS)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from audit_helpers import PACK_NAMES, REPO_PACKS, audit_fake, approved_pack_dir
+from audit_helpers import PACK_NAMES, REPO_PACKS, audit_fake, approved_pack_dir, pending_pack_dir
 from fake_dossier import make_fake_dossier
 
 from hstk.contracts import Clause, Finding, Locator, Result, SafeState, Severity
@@ -63,8 +63,8 @@ def test_counts_machine_human_and_pending(tmp_path):
     assert c.machine_open == len(_fails(result)) >= 1
     assert c.human_open == 17 == len(result.human_items)
     assert c.pending_machine == 0
-    # repo packs are PENDING: all 17 machine clauses reported as not yet run
-    pending = counts(result, _packs(), "T")
+    # a pack with every clause PENDING: all 17 machine clauses reported as not yet run
+    pending = counts(result, _packs(pending_pack_dir(tmp_path / "pp")), "T")
     assert pending.pending_machine == 17 and pending.pending_human == 17
     assert c.pending_human == 0
 

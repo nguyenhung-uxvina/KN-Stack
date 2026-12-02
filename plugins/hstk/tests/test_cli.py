@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from audit_helpers import approved_pack_dir
+from audit_helpers import approved_pack_dir, pending_pack_dir
 from fake_dossier import make_fake_dossier
 
 from hstk.cli import main
@@ -69,7 +69,7 @@ PARTIAL = "1 luật máy chưa được duyệt nên chưa chạy; 1 mục kiể
 def test_cli_pending_clauses_visible(tmp_path, monkeypatch, capsys):
     root = tmp_path / "d"
     make_fake_dossier(root, retired_term=2)
-    monkeypatch.delenv("HSTK_PACK_DIR", raising=False)
+    monkeypatch.setenv("HSTK_PACK_DIR", str(pending_pack_dir(tmp_path)))
     assert main(["audit", str(root), "--run-id", "p"]) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0] == BANNER
