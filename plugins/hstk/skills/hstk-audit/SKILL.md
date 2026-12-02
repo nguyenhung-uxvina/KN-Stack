@@ -40,6 +40,10 @@ $env:PYTHONPATH = (Join-Path $kn "plugins/hstk/lib") + $(if ($env:PYTHONPATH) { 
    Lý do đặt trong chuỗi PowerShell nháy đơn; nếu lý do có dấu nháy đơn thì gấp đôi nó (`'` thành `''`).
    Không tự đề xuất lý do, không giữ nguyên hộ CEO. Sau khi ghi, chạy lại `audit` để báo cáo phản ánh quyết định.
 
+## Ghi kết quả mục kiểm có người
+
+Mục kiểm có người chỉ được ghi bằng `python -m hstk check <hồ sơ> <clause_id> --result dat|khong-dat --by "<tên>" --note "<ghi chú>"`, và chỉ sau khi CEO (hoặc người CEO chỉ định) nói rõ kết quả. Không bao giờ tự ghi «đạt» theo nhận định của mình. `--by` là người đã kiểm; `--note` ghi lời của họ hoặc tài liệu làm chứng cho lần kiểm. Lệnh từ chối (mã 2) khi bản khai chưa đạt hoặc mã không phải điều khoản kiểm có người đang bật. Sau khi ghi, chạy lại `audit` để báo cáo phản ánh.
+
 ## Ranh giới
 
 - Không sửa hồ sơ (bản vẽ, PDF, JSON). Phát hiện chỉ được báo; sửa là việc của người.

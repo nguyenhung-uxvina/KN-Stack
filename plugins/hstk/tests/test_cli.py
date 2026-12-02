@@ -195,9 +195,10 @@ def test_cli_vietnamese_path_and_cp1252_console(tmp_path):
     lib = Path(__file__).resolve().parents[1] / "lib"
     env = {**os.environ, "PYTHONIOENCODING": "cp1252",
            "HSTK_PACK_DIR": str(approved_pack_dir(tmp_path)),
+           "HSTK_ODA": str(tmp_path / "khong_co_oda.exe"),
            "PYTHONPATH": str(lib) + os.pathsep + os.environ.get("PYTHONPATH", "")}
     r = subprocess.run([sys.executable, "-m", "hstk", "audit", str(root), "--run-id", "v"],
-                       env=env, capture_output=True, timeout=300)
+                       env=env, capture_output=True, timeout=300, stdin=subprocess.DEVNULL)
     assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
     assert b"UnicodeEncodeError" not in r.stderr
     assert (root / "_hstk" / "bao_cao" / "AUDIT_v.md").is_file()

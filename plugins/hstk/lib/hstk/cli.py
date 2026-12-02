@@ -82,6 +82,15 @@ def _read_tied_profile(root: Path) -> DossierProfile:
     return profile
 
 
+def _complete_profile(root: Path) -> DossierProfile:
+    """The tied profile, refused (ProfileError, exit 2) while it has open problems, as `audit` does."""
+    profile = _read_tied_profile(root)
+    problems = profile_problems(profile)
+    if problems:
+        raise ProfileError(problems)
+    return profile
+
+
 def run(root: Path, run_id: str):
     """Full audit pipeline; writes only under <root>/_hstk/. Raises CliError for user-facing problems."""
     try:
@@ -173,7 +182,7 @@ def _cmd_waive(args) -> int:
         return 2
     if not args.finding_id.strip() or not args.reason.strip():
         raise CliError("Cần có mã phát hiện và lý do (--reason) không để trống.")
-    _read_tied_profile(root)
+    _complete_profile(root)
     fid = args.finding_id.strip()
     try:
         latest, known = _latest_finding_ids(root)
@@ -200,7 +209,7 @@ def _cmd_check(args) -> int:
     root = _root(args.root)
     if root is None:
         return 2
-    profile = _read_tied_profile(root)
+    profile = _complete_profile(root)
     packs = _read_packs(profile)
     try:
         c = record_check(root, args.clause_id, _RESULTS[args.result], args.by, args.note, packs)
@@ -243,6 +252,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.func(args)
+    except ProfileError as exc:
+        print("Bản khai khuôn chưa đạt, không thực hiện lệnh:")
+        for line in exc.problems:
+            print(f"- {line}")
+        return 2
     except CliError as exc:
         print(exc)
         return 2

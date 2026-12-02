@@ -110,13 +110,21 @@ def code_ref_in_tree(ctx: RuleContext, clause: Clause):
             yield Violation(f"{where(f)}: ký hiệu {code} không có trong cây sản phẩm.", [f])
 
 
+def _code_groups(code: str) -> list[str]:
+    """Dot- and blank-separated groups of a code, case-folded: «99.XX-00.00.01 BL» -> [99, xx-00, 00, 01, bl]."""
+    return [g for g in re.split(r"[.\s]+", nfc(code).casefold()) if g]
+
+
 def _sheet_ref_totals(tree: list[Fact], code: str) -> list[int]:
-    """sheet_total of every tree sheet whose code (first part) starts with the given code."""
-    want = _norm(code)
+    """sheet_total of every tree sheet whose code (first part) starts with the referenced code, group by group.
+
+    A trailing variant suffix «-<digits>» of the referenced code is ignored.
+    """
+    want = _code_groups(re.sub(r"-\d+$", "", nfc(code).strip()))
     out = []
     for t in tree:
-        first = _norm(re.split(r"[/;]", t.value["code"] or "")[0])
-        if want and first.startswith(want):
+        have = _code_groups(re.split(r"[/;]", t.value["code"] or "")[0])
+        if want and have[: len(want)] == want:
             out.append(t.value["sheet_total"])
     return out
 

@@ -83,11 +83,22 @@ def test_fact_value_has_sheet_of_and_code(tmp_path):
     assert _refs(tmp_path, "99.XX-00.00.01 BL (tờ 3/4)") == [{"sheet": 3, "of": 4, "code": "99.XX-00.00.01"}]
 
 
-def test_fact_code_is_none_when_too_far_or_after_or_absent(tmp_path):
-    far = "99.XX-00.00.01 " + "x" * 41 + " (tờ 3/4)"  # 42 characters between the end of the code and «tờ»
-    assert _refs(tmp_path / "a", far)[0]["code"] is None
-    near = "99.XX-00.00.01 " + "x" * 24 + " (tờ 3/4)"  # 40 characters: still near
-    assert _refs(tmp_path / "b", near)[0]["code"] == "99.XX-00.00.01"
+def _gap_text(gap: int, code: str = "99.XX-00.00.01") -> str:
+    """code, then exactly `gap` characters, then the reference: the gap is the distance code end -> «tờ» start."""
+    ref = "tờ 3/4"
+    return code + "x" * (gap - 1) + " " + ref if gap else code + ref
+
+
+def test_fact_code_window_is_exactly_40_characters(tmp_path):
+    text = _gap_text(40)
+    assert text.index("tờ") - len("99.XX-00.00.01") == 40
+    assert _refs(tmp_path / "a", text)[0]["code"] == "99.XX-00.00.01"
+    text = _gap_text(41)
+    assert text.index("tờ") - len("99.XX-00.00.01") == 41
+    assert _refs(tmp_path / "b", text)[0]["code"] is None
+
+
+def test_fact_code_is_none_when_after_or_absent(tmp_path):
     assert _refs(tmp_path / "c", "(tờ 3/4) 99.XX-00.00.01")[0]["code"] is None
     assert _refs(tmp_path / "d", "TỜ 1/3")[0] == {"sheet": 1, "of": 3, "code": None}
 
@@ -114,3 +125,34 @@ def make_profile_dict():
     return dict(product_name="x", mark="T", regulation="TT05_2026", classified_ok=True, hstk_version="0.1.0",
                 active_packs=[], root=".", sheet_dxf_glob="a", sheet_pdf_glob="b", frame_block_prefix="K",
                 title_block_region={"y_max": 0.2, "x_min_landscape": 0.5}, code_regex="x")
+
+
+def _rule_violations(refs, tree_sheets):
+    """Run SHEET_REF_IN_RANGE on hand-made facts: refs = [(code, n, m)], tree_sheets = [(code, total)]."""
+    from hstk.contracts import Fact, Locator
+    from hstk.engine import RuleContext
+    from hstk.rules.sheets import sheet_ref_in_range
+
+    facts = [Fact(fact_id=f"sheet_file:{i}", kind="sheet_file", locator=Locator(document="d", sheet=i),
+                  value={"dxf": True, "pdf": True}, extractor="t") for i in (1, 2, 3)]
+    for k, (code, n, m) in enumerate(refs):
+        facts.append(Fact(fact_id=f"sheet_ref:{k}", kind="sheet_ref", locator=Locator(document="d", sheet=1),
+                          value={"sheet": n, "of": m, "code": code}, extractor="t"))
+    for k, (code, total) in enumerate(tree_sheets):
+        facts.append(Fact(fact_id=f"tree_sheet:{k}", kind="tree_sheet", locator=Locator(document="t", sheet=k + 1),
+                          value={"sheet": k + 1, "code": code, "name": "n", "paper": "A4", "sheet_no": 1,
+                                 "sheet_total": total, "doc_type": "BL"}, extractor="t"))
+    return [v.message for v in sheet_ref_in_range(RuleContext(None, facts), None)]
+
+
+def test_referenced_variant_suffix_is_ignored_for_the_lookup():
+    tree = [("99.XX-00.00.02", 3)]
+    assert _rule_violations([("99.XX-00.00.02-1", 2, 5)], tree) != []  # compared against the base drawing
+    assert _rule_violations([("99.XX-00.00.02-1", 2, 3)], tree) == []
+
+
+def test_code_is_compared_by_whole_groups():
+    tree = [("99.XX-00.00.010", 3)]
+    assert _rule_violations([("99.XX-00.00.01", 2, 5)], tree) == []   # .01 is not .010
+    assert _rule_violations([("99.XX-00.00.010", 2, 5)], tree) != []
+    assert _rule_violations([("99.XX-00.00.01", 2, 5)], [("99.XX-00.00.01 BL", 3)]) != []  # type suffix is a group

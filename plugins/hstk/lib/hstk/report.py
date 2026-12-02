@@ -158,7 +158,7 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
     by_clause = {h.clause_id: h for h in result.human_items}
 
     def _checked(c: HumanCheck) -> str:
-        return (f"- {c.clause_id} — {by_clause[c.clause_id].scope} — kiểm bởi {c.checked_by}, "
+        return (f"- {c.clause_id} — {by_clause[c.clause_id].scope} — kiểm bởi {_cell(c.checked_by)}, "
                 f"ngày {c.checked_on}: {_cell(c.note)}")
 
     failed = [c for _, c in sorted(done.items()) if c.result == "KHONG_DAT"]
@@ -174,10 +174,10 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
     out += ["", "## Mục kiểm có người đã kiểm: đạt", ""]
     out += [_checked(c) for c in passed] or ["Không có."]
 
-    stale = [c for c in checks or [] if c.clause_id not in by_clause]
+    no_longer_applicable = [c for c in checks or [] if c.clause_id not in by_clause]
     out += ["", "## Kết quả kiểm có người không còn áp dụng", "",
             "Điều khoản không còn chạy (gói luật đổi hoặc chưa duyệt), kết quả không được tính:", ""]
-    out += [f"- {c.clause_id}: {c.result} — {c.checked_by}, {c.checked_on}: {_cell(c.note)}" for c in stale] or ["Không có."]
+    out += [f"- {c.clause_id}: {c.result} — {_cell(c.checked_by)}, {c.checked_on}: {_cell(c.note)}" for c in no_longer_applicable] or ["Không có."]
 
     out += ["", "## Phát hiện đã giữ nguyên", ""]
     by_id = {w.finding_id: w for w in waivers}

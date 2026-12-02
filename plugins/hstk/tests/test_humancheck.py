@@ -141,3 +141,26 @@ def test_record_check_rejects_blank_checker_and_note(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="--note"):
         record_check(root, A9, "DAT", "x", "  ")
     assert not (root / CHECK_FILE).exists()
+
+
+def test_check_and_waive_refuse_an_incomplete_profile(tmp_path, monkeypatch, capsys):
+    from hstk.profile import load_profile, save_profile
+
+    root = _setup(tmp_path, monkeypatch)
+    p = load_profile(root)
+    p.classified_ok = False
+    save_profile(p)
+    assert _check(root, A9) == 2
+    out = capsys.readouterr().out
+    assert "chưa đạt" in out and "độ mật" in out
+    assert not (root / CHECK_FILE).exists()
+    assert main(["waive", str(root), "abc", "--reason", "r"]) == 2
+    assert "độ mật" in capsys.readouterr().out
+    assert not (root / "_hstk" / "phat_hien" / "giu_nguyen.json").exists()
+
+
+def test_report_escapes_checker_name(tmp_path, monkeypatch):
+    root = _setup(tmp_path, monkeypatch)
+    assert _check(root, A9, by="A | B") == 0
+    md = _audit(root, "e")
+    assert "kiểm bởi A " + chr(92) + "| B" in md

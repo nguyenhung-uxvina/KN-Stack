@@ -48,7 +48,7 @@ def _roundtrip(profile, doc_types: Counter) -> dict:
             tout.mkdir()
             (tin / src.name).write_bytes(src.read_bytes())
             subprocess.run([str(exe), str(tin), str(tout), "ACAD2018", "DXF", "0", "1", "*.DWG"],
-                           check=True, capture_output=True, timeout=300)
+                           check=True, capture_output=True, timeout=300, stdin=subprocess.DEVNULL)
             out = next(tout.glob("*.dxf"), None)
             if out is None:
                 return {"available": True, "by_type_equal": None, "error": "bộ chuyển không tạo ra tệp DXF"}

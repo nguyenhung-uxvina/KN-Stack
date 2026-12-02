@@ -20,7 +20,7 @@ Mỗi hồ sơ có một bản khai khuôn. Mọi giá trị riêng của hồ s
 | units_per_mm | Số đơn vị bản vẽ trên 1 mm giấy (null = suy ra từ khung; khai khi tên khối không ghi khổ giấy) | 20 | Trợ lý |
 | title_block_region | Vùng ô tên theo tỉ lệ khung | y_max 0.21, x_min_landscape 0.5 | Trợ lý |
 | code_regex | Mẫu ký hiệu sản phẩm | 99\.XX-00\.\d\d | CEO |
-| sheet_ref_regex | Mẫu dẫn chiếu tờ trong chữ | \btờ\s+(\d+)\b | Trợ lý |
+| sheet_ref_regex | Mẫu dẫn chiếu tờ trong chữ (không phân biệt hoa thường). Nhóm 1 là số tờ n; nhóm 2, nếu có, là số tờ m của bản vẽ được dẫn («tờ n/m»); luật so m với số tờ cây sản phẩm ghi cho ký hiệu đứng ngay trước (cách không quá 40 ký tự) | \btờ\s+(\d+)(?:\s*/\s*(\d+))? | Trợ lý |
 | tree_json | JSON cây sản phẩm, tính từ root (hoặc null) | cay.json | Công cụ dò, CEO duyệt |
 | tree_schema | Sơ đồ JSON cây sản phẩm; hiện chỉ có wx_v1 | wx_v1 | Công cụ |
 | bom_table_y_range | Khoảng y tương đối (0..1, tính từ mép dưới khung) của vùng bảng trên tờ bảng kê; null = không trích bảng | [0.30, 0.90] | CEO |
@@ -38,7 +38,7 @@ Mỗi hồ sơ có một bản khai khuôn. Mọi giá trị riêng của hồ s
 
 ## Giá trị được kiểm khi đọc bản khai
 
-Bản khai sai giá trị không chạy: `audit` in một dòng nêu tên trường và thoát với mã 2. Các kiểm tra: mọi mẫu regex (`sheet_number_regex`, `code_regex` khi không rỗng, `sheet_ref_regex`, từng mục của `absent_document_patterns`) phải biên dịch được; `sheet_number_regex` và `sheet_ref_regex` phải có ít nhất một nhóm bắt; `title_block_region` có đủ hai khoá `y_max`, `x_min_landscape`, mỗi giá trị lớn hơn 0 và không quá 1; `units_per_mm` là null hoặc lớn hơn 0; `bom_table_y_range` là null hoặc 0 <= đầu < cuối <= 1; `industry_code` rỗng hoặc đúng hai chữ số; mỗi `documents[].docx` là đường dẫn tương đối, không chứa `..`, không glob, đuôi `.docx`; không trùng cặp (`doc_type`, `role`); `doc_type` BV chỉ có `role` cover; khi có `documents` mà `product_symbol` hoặc `industry_code` rỗng thì `profile_problems` báo từng trường; kích thước trong `paper_sizes` lớn hơn 0; `text_heights.check_min` nhỏ hơn `check_max`.
+Bản khai sai giá trị không chạy: `audit` in một dòng nêu tên trường và thoát với mã 2. Các kiểm tra: mọi mẫu regex (`sheet_number_regex`, `code_regex` khi không rỗng, `sheet_ref_regex`, từng mục của `absent_document_patterns`) phải biên dịch được; `sheet_number_regex` phải có ít nhất một nhóm bắt, `sheet_ref_regex` một hoặc hai nhóm bắt; `title_block_region` có đủ hai khoá `y_max`, `x_min_landscape`, mỗi giá trị lớn hơn 0 và không quá 1; `units_per_mm` là null hoặc lớn hơn 0; `bom_table_y_range` là null hoặc 0 <= đầu < cuối <= 1; `industry_code` rỗng hoặc đúng hai chữ số; mỗi `documents[].docx` là đường dẫn tương đối, không chứa `..`, không glob, đuôi `.docx`; không trùng cặp (`doc_type`, `role`); `doc_type` BV chỉ có `role` cover; khi có `documents` mà `product_symbol` hoặc `industry_code` rỗng thì `profile_problems` báo từng trường; kích thước trong `paper_sizes` lớn hơn 0; `text_heights.check_min` nhỏ hơn `check_max`.
 
 ## Sơ đồ cây sản phẩm wx_v1
 
