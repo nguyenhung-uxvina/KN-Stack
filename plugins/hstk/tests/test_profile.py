@@ -58,7 +58,7 @@ def test_draft_finds_globs(tmp_path):
     assert p.sheet_pdf_glob == ""
     assert p.frame_block_prefix == ""
     assert p.classified_ok is False
-    assert p.root == str(tmp_path)
+    assert p.root == str(tmp_path.resolve())
 
 
 def test_draft_finds_tree_json(tmp_path):
@@ -70,3 +70,28 @@ def test_cell_origin():
     c = CombinedSet(dxf="a", pdf="b", cell_dx=14000, cell_dy=11000, columns=10)
     assert c.origin(51) == (0.0, -55000.0)
     assert c.origin(2) == (14000.0, 0.0)
+
+
+def test_draft_detects_frame_block_by_most_inserts(tmp_path):
+    import ezdxf
+
+    d = tmp_path / "dxf"
+    d.mkdir()
+    doc = ezdxf.new()
+    for name in ("KHUNG_A3", "KHUNG_A4", "CHI_TIET"):
+        doc.blocks.new(name)
+    msp = doc.modelspace()
+    for name, n in (("KHUNG_A3", 1), ("KHUNG_A4", 2), ("CHI_TIET", 5)):
+        for _ in range(n):
+            msp.add_blockref(name, (0, 0))
+    doc.saveas(d / "01_a.dxf")
+    assert draft_profile(tmp_path).frame_block_prefix == "KHUNG_A4"
+
+
+def test_draft_glob_tie_is_deterministic_and_skips_temp_dirs(tmp_path):
+    for folder in ("b_dir", "a_dir", "_oda_in"):
+        (tmp_path / folder).mkdir()
+        for i in range(2):
+            (tmp_path / folder / f"0{i}.dxf").write_bytes(b"")
+    (tmp_path / "_oda_in" / "03.dxf").write_bytes(b"")
+    assert draft_profile(tmp_path).sheet_dxf_glob == "a_dir/*.dxf"

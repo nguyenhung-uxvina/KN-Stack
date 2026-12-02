@@ -93,9 +93,10 @@ def save_profile(profile: DossierProfile) -> Path:
 
 
 def _files(root: Path, suffix: str) -> list[Path]:
+    skip = {PROFILE_DIR, *DossierProfile.model_fields["temp_dir_names"].default}
     out = []
-    for p in root.rglob("*"):
-        if not p.is_file() or p.relative_to(root).parts[0] == PROFILE_DIR:
+    for p in sorted(root.rglob("*")):
+        if not p.is_file() or skip & set(p.relative_to(root).parts[:-1]):
             continue
         if p.suffix.lower() == suffix:
             out.append(p)
@@ -107,7 +108,7 @@ def _best_glob(root: Path, suffix: str) -> str:
     counts = Counter(p.parent for p in _files(root, suffix))
     if not counts:
         return ""
-    folder = counts.most_common(1)[0][0]
+    folder = min(counts, key=lambda d: (-counts[d], d.as_posix()))
     rel = folder.relative_to(root).as_posix()
     pattern = f"*{suffix}"
     return pattern if rel == "." else f"{rel}/{pattern}"
@@ -128,7 +129,7 @@ def _detect_frame_block(root: Path, dxf_glob: str) -> str:
                     counts[ins.dxf.name] += 1
         except Exception:  # unreadable DXF: leave the field empty
             continue
-    return counts.most_common(1)[0][0] if counts else ""
+    return min(counts, key=lambda n: (-counts[n], n)) if counts else ""
 
 
 def _detect_tree_json(root: Path) -> str | None:
@@ -143,7 +144,7 @@ def _detect_tree_json(root: Path) -> str | None:
 
 
 def draft_profile(dossier_root: Path) -> DossierProfile:
-    root = Path(dossier_root)
+    root = Path(dossier_root).resolve()
     dxf_glob = _best_glob(root, ".dxf")
     return DossierProfile(
         product_name="",
