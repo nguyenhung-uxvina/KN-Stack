@@ -32,6 +32,8 @@ MACHINE_IDS = [
     "TT05:D17_K4_DRAWING_SET_SYMBOL", "TT05:D17_K3_DOC_SUFFIX", "TT05:PL3_INDUSTRY_CODE",
 ]
 HUMAN_IDS = ["TT05:D7_K2_STAMP_POSITION", "TT05:D16_K1C_NAMES", "TT05:D8_K1_OPTIONAL_PARTS"]
+CID = "TT05:D8_K1C_COMPONENTS"
+NOT_YET = "CHƯA ĐỐI CHIẾU"
 
 
 def _lf(path: Path) -> bytes:
@@ -49,6 +51,10 @@ def _clauses() -> dict:
 
 def _sources() -> dict:
     return json.loads(SOURCES.read_text(encoding="utf-8"))
+
+
+def _content_hash(e: dict) -> str:
+    return hashlib.sha256((e["source_ref"] + "\n" + str(e["page"]) + "\n" + e["quote"]).encode("utf-8")).hexdigest()
 
 
 def _write_sources(tmp_path, mutate=None, name="sources.json") -> Path:
@@ -71,11 +77,32 @@ def _decision(cid, status="APPROVED"):
     return {"clause_id": cid, "status": status, "approved_by": "CEO", "decided_on": "2026-12-03", "note": "x"}
 
 
-def _set_status(cid, status, by=None, on=None):
+def _entry(data, cid):
+    return next(e for e in data["entries"] if e["clause_id"] == cid)
+
+
+def _verify(cid, by="CEO", on="2026-12-03", sha="current", status="VERIFIED"):
+    """Mutator: mark an entry verified (sha 'current' = the hash of its present content)."""
     def mutate(data):
-        for e in data["entries"]:
-            if e["clause_id"] == cid:
-                e.update(status=status, verified_by=by, verified_on=on)
+        e = _entry(data, cid)
+        e.update(status=status, verified_by=by, verified_on=on,
+                 verified_sha256=e["content_sha256"] if sha == "current" else sha)
+    return mutate
+
+
+def _chain(*mutators):
+    def mutate(data):
+        for m in mutators:
+            m(data)
+    return mutate
+
+
+def _edit(cid, field, value):
+    """Mutator: change a hashed field and keep content_sha256 consistent (a deliberate, 'clean' edit)."""
+    def mutate(data):
+        e = _entry(data, cid)
+        e[field] = value
+        e["content_sha256"] = _content_hash(e)
     return mutate
 
 
@@ -99,7 +126,7 @@ def test_pack_valid_and_header():
         assert (c.issuing_authority, c.standard_code, c.edition, c.effective_date) == (
             "Bộ Quốc phòng", "05/2026/TT-BQP", "2026.1", "2026-01-14")
         assert c.approval_status == ApprovalStatus.PENDING and c.approved_by is None
-        assert c.source_verified == "CHƯA ĐỐI CHIẾU"
+        assert c.source_verified == NOT_YET
         assert c.scope.endswith(".") and len(c.scope) > 30
 
 
@@ -132,10 +159,10 @@ def test_machine_clause_shape():
 
 def test_params_per_clause():
     c = _clauses()
-    base = [["BV:cover"], ["sheets"], ["ĐK:body"], ["TM:body", "TH:body"]]
+    base = [["sheets"], ["ĐK:body"], ["TM:body", "TH:body"]]  # no cover group: a cover is not in Điều 8
     assert c["TT05:D8_K1C_COMPONENTS"].params == {"required": base}
     assert c["TT05:D8_K1D_COMPONENTS"].params == {"required": base + [["HS:body", "TH:body"]]}
-    assert c["TT05:D16_K5A_SYMBOL_CHARSET"].params == {"check": "charset"}
+    assert c["TT05:D16_K5A_SYMBOL_CHARSET"].params == {"check": "charset", "allowed": "A-ZĐ0-9,x×-"}
     assert c["TT05:D16_K5B_SYMBOL_LENGTH"].params == {"check": "length", "max_len": 12}
     assert c["TT05:D17_K2_CODE_STRUCTURE"].params == {}
     assert c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].params == {
@@ -145,6 +172,31 @@ def test_params_per_clause():
     assert c["TT05:D17_K3_DOC_SUFFIX"].params == {"requires_profile": "documents", "check": "suffix"}
     for cid in HUMAN_IDS:
         assert c[cid].params == {}
+
+
+def test_scopes_say_what_the_quotes_support():
+    c = _clauses()
+    assert c["TT05:D17_K2_CODE_STRUCTURE"].scope == (
+        "Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm "
+        "số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, tuỳ chọn gạch nối và số phương án. Ngoài câu chữ thông tư, "
+        "luật còn kiểm mã ngành và ký hiệu sản phẩm trong mã hiệu trùng với bản khai của hồ sơ (kiểm nhất quán nội bộ).")
+    assert c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].scope == (
+        "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết.")
+    assert c["TT05:D16_K5A_SYMBOL_CHARSET"].scope == (
+        "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. "
+        "Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân trong phần thông số. Chữ Đ được chấp nhận theo "
+        "ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) "
+        "bị coi là sai — đây là cách hiểu của người dựng luật, chờ CEO duyệt.")
+    t, ab = c["TT05:D8_K1C_COMPONENTS"].scope, c["TT05:D8_K1D_COMPONENTS"].scope
+    assert t == ("Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. "
+                 "Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) "
+                 "được tính là có thuyết minh kỹ thuật.")
+    assert "hướng dẫn sử dụng (bắt buộc)" in ab and "bìa" not in t and "bìa" not in ab
+    assert "TH" in ab
+    assert "khoảng trắng" not in c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].scope
+    assert "hai chữ cái" not in c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].scope
+    assert "ví dụ" in c["TT05:D17_K4_DRAWING_SET_SYMBOL"].scope  # the basis is a worked example, said plainly
+    assert "không phải câu quy phạm" in c["TT05:D17_K4_DRAWING_SET_SYMBOL"].scope
 
 
 def test_k4_and_k2dd_have_disjoint_doc_types():
@@ -175,11 +227,10 @@ def test_marks_split_d8():
 
 def test_source_refs_of_clauses():
     c = _clauses()
-    assert c["TT05:D8_K1C_COMPONENTS"].source_ref == "Điều 8 khoản 1 điểm c"
+    assert c["TT05:D8_K1C_COMPONENTS"].source_ref == "Điều 8 khoản 1 điểm c; Điều 17 khoản 3 điểm e"
+    assert c["TT05:D8_K1D_COMPONENTS"].source_ref == "Điều 8 khoản 1 điểm d; Điều 17 khoản 3 điểm e"
     assert c["TT05:D17_K2_CODE_STRUCTURE"].source_ref.startswith("Điều 17 khoản 2")
     assert c["TT05:PL3_INDUSTRY_CODE"].source_ref == "Phụ lục III"
-    assert "ví dụ" in c["TT05:D17_K4_DRAWING_SET_SYMBOL"].scope  # the basis is a worked example, said plainly
-    assert "không phải câu quy phạm" in c["TT05:D17_K4_DRAWING_SET_SYMBOL"].scope
 
 
 def test_no_real_product_or_internal_path_in_pack_files():
@@ -194,16 +245,46 @@ def test_no_real_product_or_internal_path_in_pack_files():
 def test_every_clause_has_a_source_entry():
     data = _sources()
     assert (data["pack_id"], data["document"]) == ("TT05_2026", "Thông tư 05/2026/TT-BQP ngày 14/01/2026")
+    sep = data["segment_separator"]
     entries = data["entries"]
     ids = [e["clause_id"] for e in entries]
     assert sorted(ids) == sorted(c.clause_id for c in _pack().clauses) and len(set(ids)) == len(ids)
     for e in entries:
         assert e["quote"].strip() and isinstance(e["page"], int) and e["page"] >= 1, e["clause_id"]
         assert e["source_ref"].startswith(("Điều", "Phụ lục")), e["clause_id"]
-        assert (e["status"], e["verified_by"], e["verified_on"], e["note"]) == ("UNVERIFIED", None, None, "")
-        assert e["quote_sha256"] == hashlib.sha256(e["quote"].encode("utf-8")).hexdigest()
+        assert (e["status"], e["verified_by"], e["verified_on"], e["verified_sha256"], e["note"]) == (
+            "UNVERIFIED", None, None, None, "")
+        assert "quote_sha256" not in e and e["content_sha256"] == _content_hash(e)
         assert e["quote"] == " ".join(e["quote"].split())  # whitespace collapsed
         assert "*" not in e["quote"] and not e["quote"].startswith("#")  # markup stripped
+        parts = e["quote"].split(sep)
+        if len(parts) > 1:  # every multi-segment entry says where each segment comes from
+            assert len(e["segments"]) == len(parts), e["clause_id"]
+            assert e["segments"][0]["page"] == e["page"], e["clause_id"]
+            assert all(s["ref"].startswith(("Điều", "Phụ lục")) and isinstance(s["page"], int)
+                       for s in e["segments"]), e["clause_id"]
+        else:
+            assert "segments" not in e, e["clause_id"]
+
+
+def test_quotes_carry_the_ruled_passages():
+    q = {c.clause_id: c.source_quote for c in _pack().clauses}
+    sep = _sources()["segment_separator"]
+    k2 = q["TT05:D17_K2_CODE_STRUCTURE"].split(sep)
+    assert len(k2) == 3
+    assert k2[0].startswith("Mã hiệu tài liệu thiết kế gồm nhóm") and k2[0].endswith(
+        "c) Số hiệu tài liệu thiết kế được chia nhóm theo sơ đồ cấu thành sản phẩm, bao gồm:")
+    assert k2[1].startswith("Số hiệu tài liệu thiết kế gồm các nhóm chữ số Ả rập") and k2[1].endswith(
+        "cách ký hiệu sản phẩm bằng dấu chấm (.);")
+    assert k2[2].startswith("d) Đối với sản phẩm, bộ phận, chi tiết")
+    k5a = q["TT05:D16_K5A_SYMBOL_CHARSET"].split(sep)
+    assert len(k5a) == 3 and k5a[0].startswith("a) Ký hiệu sản phẩm bao gồm")
+    assert "dấu phẩy (,)" in k5a[1] and "dấu nhân (×)" in k5a[1] and "ĐC-100-PST" in k5a[2]
+    for cid, point in (("TT05:D8_K1C_COMPONENTS", "c) Bộ tài liệu thiết kế dấu T"),
+                       ("TT05:D8_K1D_COMPONENTS", "d) Bộ tài liệu thiết kế dấu A, B")):
+        parts = q[cid].split(sep)
+        assert len(parts) == 2 and parts[0].startswith(point)
+        assert parts[1] == "e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH"
 
 
 def test_pack_clauses_carry_their_source_entry():
@@ -219,17 +300,25 @@ def test_registry_keeps_printing_errors_of_the_original():
     assert "05 /2026/TT-BQP" in quote  # stray space of the original, not corrected
 
 
-def test_quote_sha256_mismatch_fails_generation(tmp_path):
+def test_content_sha256_mismatch_fails_generation(tmp_path):
     def mutate(data):
         data["entries"][0]["quote"] += " thêm"
-    with pytest.raises(ValueError, match=r"TT05:D8_K1C_COMPONENTS.*quote_sha256"):
+    with pytest.raises(ValueError, match=r"TT05:D8_K1C_COMPONENTS.*content_sha256"):
+        build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, mutate))
+
+
+@pytest.mark.parametrize("field,value", [("page", 99), ("source_ref", "Điều 99")])
+def test_content_sha256_covers_page_and_source_ref(tmp_path, field, value):
+    def mutate(data):
+        data["entries"][0][field] = value
+    with pytest.raises(ValueError, match=r"TT05:D8_K1C_COMPONENTS.*content_sha256"):
         build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, mutate))
 
 
 def test_source_entry_missing_or_duplicated_fails(tmp_path):
     def drop(data):
         data["entries"].pop()
-    with pytest.raises(ValueError, match="PL3_INDUSTRY_CODE|TT05:D16_K1C_NAMES|TT05:D8_K1_OPTIONAL_PARTS"):
+    with pytest.raises(ValueError, match="TT05:D8_K1_OPTIONAL_PARTS"):
         build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, drop))
 
     def dup(data):
@@ -245,57 +334,133 @@ def test_stray_source_entry_and_bad_status_fail(tmp_path):
         data["entries"].append(extra)
     with pytest.raises(ValueError, match="TT05:KHONG_CO"):
         build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, stray))
+
+    def bad(data):
+        _entry(data, CID)["status"] = "TUY_Y"
     with pytest.raises(ValueError, match="TT05:D8_K1C_COMPONENTS.*TUY_Y"):
-        build_tt05_pack.build(tmp_path / "khong_co.json",
-                              _write_sources(tmp_path, _set_status("TT05:D8_K1C_COMPONENTS", "TUY_Y")))
+        build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, bad))
 
 
-def test_merge_sources_verified_and_diff_labels():
-    pack = {"requires_source_verification": True,
-            "clauses": [{"clause_id": "X:1"}, {"clause_id": "X:2"}, {"clause_id": "X:3"}]}
+def test_sources_of_another_pack_fail(tmp_path):
+    def mutate(data):
+        data["pack_id"] = "KHAC"
+    with pytest.raises(ValueError, match="KHAC"):
+        build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, mutate))
 
-    def entry(cid, status, by=None, on=None):
-        q = f"trích {cid}"
-        return {"clause_id": cid, "source_ref": "Điều 1", "page": 3, "quote": q,
-                "quote_sha256": hashlib.sha256(q.encode("utf-8")).hexdigest(),
-                "status": status, "verified_by": by, "verified_on": on, "note": ""}
 
-    packgen.merge_sources(pack, {"entries": [entry("X:1", "VERIFIED", "CEO", "2026-12-03"),
-                                             entry("X:2", "DIFF"), entry("X:3", "UNVERIFIED")]})
+def test_missing_keys_name_the_key(tmp_path):
+    def no_quote(data):
+        del _entry(data, CID)["quote"]
+    with pytest.raises(ValueError, match=r"TT05:D8_K1C_COMPONENTS.*quote"):
+        build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, no_quote))
+
+    def no_id(data):
+        del data["entries"][0]["clause_id"]
+    with pytest.raises(ValueError, match="clause_id"):
+        build_tt05_pack.build(tmp_path / "khong_co.json", _write_sources(tmp_path, no_id))
+    decision = _decision(CID)
+    del decision["approved_by"]
+    with pytest.raises(ValueError, match="approved_by"):
+        build_tt05_pack.build(_write_approvals(tmp_path, [decision]), SOURCES)
+    with pytest.raises(ValueError, match="clause_id"):
+        build_tt05_pack.build(_write_approvals(tmp_path, [{"status": "APPROVED"}]), SOURCES)
+
+
+def test_missing_sources_file_fails(tmp_path):
+    with pytest.raises(ValueError, match="nguồn"):
+        build_tt05_pack.build(tmp_path / "khong_co.json", tmp_path / "khong_co_nguon.json")
+
+
+def _entry_of(**kw):
+    e = {"clause_id": "X:1", "source_ref": "Điều 1", "page": 3, "quote": "trích", "status": "UNVERIFIED",
+         "verified_by": None, "verified_on": None, "verified_sha256": None, "note": ""}
+    e.update(kw)
+    e["content_sha256"] = _content_hash(e)
+    return e
+
+
+def test_merge_sources_labels():
+    pack = {"pack_id": "X", "requires_source_verification": True,
+            "clauses": [{"clause_id": f"X:{n}"} for n in (1, 2, 3, 4, 5)]}
+    good = _entry_of(clause_id="X:1", status="VERIFIED", verified_by="CEO", verified_on="2026-12-03")
+    good["verified_sha256"] = good["content_sha256"]
+    stale = _entry_of(clause_id="X:4", status="VERIFIED", verified_by="CEO", verified_on="2026-12-03",
+                      verified_sha256="0" * 64)
+    nobody = _entry_of(clause_id="X:5", status="VERIFIED", verified_by=None, verified_on="2026-12-03")
+    nobody["verified_sha256"] = nobody["content_sha256"]
+    packgen.merge_sources(pack, {"pack_id": "X", "entries": [
+        good, _entry_of(clause_id="X:2", status="DIFF"), _entry_of(clause_id="X:3"), stale, nobody]})
     got = {c["clause_id"]: c for c in pack["clauses"]}
     assert got["X:1"]["source_verified"] == "CEO, 2026-12-03"
     assert got["X:2"]["source_verified"] == "LỆCH BẢN GỐC, chưa đối chiếu lại"
-    assert got["X:3"]["source_verified"] == "CHƯA ĐỐI CHIẾU"
-    assert (got["X:1"]["source_quote"], got["X:1"]["source_ref"], got["X:1"]["source_page"]) == ("trích X:1", "Điều 1", 3)
+    assert got["X:3"]["source_verified"] == NOT_YET
+    assert got["X:4"]["source_verified"] == "CHƯA ĐỐI CHIẾU (nội dung đã đổi sau lần đối chiếu)"
+    assert got["X:5"]["source_verified"] == "CHƯA ĐỐI CHIẾU (thiếu người/ngày đối chiếu)"
+    assert (got["X:1"]["source_quote"], got["X:1"]["source_ref"], got["X:1"]["source_page"]) == ("trích", "Điều 1", 3)
+
+
+# ---- verification is bound to the content -------------------------------------------------------
+
+@pytest.mark.parametrize("field,value", [("quote", "một trích dẫn đã bị sửa"), ("page", 40), ("source_ref", "Điều 99")])
+def test_verified_status_is_void_after_content_edit(tmp_path, field, value, capsys):
+    # verified on the original content, then the content is edited AND content_sha256 is recomputed
+    sources = _write_sources(tmp_path, _chain(_verify(CID), _edit(CID, field, value)))
+    pack = build_tt05_pack.build(tmp_path / "khong_co.json", sources)  # generation continues
+    clause = {c["clause_id"]: c for c in pack["clauses"]}[CID]
+    assert clause["source_verified"] == "CHƯA ĐỐI CHIẾU (nội dung đã đổi sau lần đối chiếu)"
+    err = capsys.readouterr().err
+    assert CID in err and "Cảnh báo" in err
+    with pytest.raises(ValueError, match=CID):
+        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID)]), sources)
+
+
+@pytest.mark.parametrize("who", ["verified_by", "verified_on"])
+@pytest.mark.parametrize("blank", [None, "", "  "])
+def test_verified_without_person_or_date_is_not_verified(tmp_path, who, blank, capsys):
+    kwargs = {"by": "CEO", "on": "2026-12-03"}
+    kwargs["by" if who == "verified_by" else "on"] = blank
+    sources = _write_sources(tmp_path, _verify(CID, **kwargs))
+    pack = build_tt05_pack.build(tmp_path / "khong_co.json", sources)
+    clause = {c["clause_id"]: c for c in pack["clauses"]}[CID]
+    assert clause["source_verified"] == "CHƯA ĐỐI CHIẾU (thiếu người/ngày đối chiếu)"
+    assert "None" not in clause["source_verified"] and CID in capsys.readouterr().err
+    with pytest.raises(ValueError, match=CID):
+        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID)]), sources)
+
+
+def test_verified_without_verified_sha256_is_not_verified(tmp_path):
+    sources = _write_sources(tmp_path, _verify(CID, sha=None))
+    clause = {c["clause_id"]: c for c in build_tt05_pack.build(tmp_path / "x.json", sources)["clauses"]}[CID]
+    assert clause["source_verified"].startswith(NOT_YET)
+    with pytest.raises(ValueError, match=CID):
+        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID)]), sources)
 
 
 # ---- approvals and source verification ---------------------------------------------------------
 
 @pytest.mark.parametrize("status", ["UNVERIFIED", "DIFF"])
 def test_unverified_source_blocks_approval(tmp_path, status):
-    cid = "TT05:D8_K1C_COMPONENTS"
-    approvals = _write_approvals(tmp_path, [_decision(cid)])
-    sources = _write_sources(tmp_path, _set_status(cid, status))
+    approvals = _write_approvals(tmp_path, [_decision(CID)])
+    sources = _write_sources(tmp_path, _verify(CID, by=None, on=None, sha=None, status=status))
     with pytest.raises(ValueError) as exc:
         build_tt05_pack.build(approvals, sources)
-    assert cid in str(exc.value) and "VERIFIED" in str(exc.value) and status in str(exc.value)
+    assert CID in str(exc.value) and "VERIFIED" in str(exc.value) and status in str(exc.value)
 
 
-def test_verified_source_allows_approval(tmp_path):
-    cid = "TT05:D8_K1C_COMPONENTS"
-    approvals = _write_approvals(tmp_path, [_decision(cid)])
-    sources = _write_sources(tmp_path, _set_status(cid, "VERIFIED", "CEO", "2026-12-03"))
+def test_verified_source_allows_approval(tmp_path, capsys):
+    approvals = _write_approvals(tmp_path, [_decision(CID)])
+    sources = _write_sources(tmp_path, _verify(CID))
     by_id = {c["clause_id"]: c for c in build_tt05_pack.build(approvals, sources)["clauses"]}
-    assert by_id[cid]["approval_status"] == "APPROVED" and by_id[cid]["approved_by"] == "CEO, 2026-12-03"
-    assert by_id[cid]["source_verified"] == "CEO, 2026-12-03"
+    assert by_id[CID]["approval_status"] == "APPROVED" and by_id[CID]["approved_by"] == "CEO, 2026-12-03"
+    assert by_id[CID]["source_verified"] == "CEO, 2026-12-03"
     assert by_id["TT05:D8_K1D_COMPONENTS"]["approval_status"] == "PENDING"
+    assert capsys.readouterr().err == ""
 
 
 def test_rejected_decision_is_not_blocked_by_unverified_source(tmp_path):
-    cid = "TT05:D8_K1C_COMPONENTS"
-    approvals = _write_approvals(tmp_path, [_decision(cid, "REJECTED")])
+    approvals = _write_approvals(tmp_path, [_decision(CID, "REJECTED")])
     by_id = {c["clause_id"]: c for c in build_tt05_pack.build(approvals, SOURCES)["clauses"]}
-    assert by_id[cid]["approval_status"] == "REJECTED"
+    assert by_id[CID]["approval_status"] == "REJECTED"
 
 
 def test_approval_blocked_when_clause_has_no_source_entry():
@@ -304,6 +469,16 @@ def test_approval_blocked_when_clause_has_no_source_entry():
     approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1")]}
     with pytest.raises(ValueError, match="P:1"):
         packgen.merge_approvals(pack, approvals, {"entries": []})
+
+
+def test_approval_blocked_when_no_sources_given_for_flagged_pack():
+    pack = {"pack_id": "P", "edition": "1", "requires_source_verification": True,
+            "clauses": [{"clause_id": "P:1", "approval_status": "PENDING", "approved_by": None}]}
+    approvals = {"pack_id": "P", "edition": "1", "decisions": [_decision("P:1")]}
+    with pytest.raises(ValueError, match="P:1"):
+        packgen.merge_approvals(pack, approvals, None)
+    with pytest.raises(ValueError, match="P:1"):
+        packgen.merge_approvals(pack, approvals)
 
 
 def test_pack_without_flag_ignores_source_status():
@@ -315,8 +490,7 @@ def test_pack_without_flag_ignores_source_status():
 
 
 def test_stale_approvals_do_not_trip_source_rule(tmp_path, capsys):
-    cid = "TT05:D8_K1C_COMPONENTS"
-    approvals = _write_approvals(tmp_path, [_decision(cid)], edition="2025.9")
+    approvals = _write_approvals(tmp_path, [_decision(CID)], edition="2025.9")
     pack = build_tt05_pack.build(approvals, SOURCES)
     assert all(c["approval_status"] == "PENDING" for c in pack["clauses"])
     err = capsys.readouterr().err
@@ -333,11 +507,72 @@ def test_unknown_clause_and_bad_status_fail(tmp_path):
     with pytest.raises(ValueError, match="KHONG_CO"):
         build_tt05_pack.build(_write_approvals(tmp_path, [_decision("TT05:KHONG_CO")]), SOURCES)
     with pytest.raises(ValueError, match="MAYBE"):
-        build_tt05_pack.build(_write_approvals(tmp_path, [_decision("TT05:D8_K1C_COMPONENTS", "MAYBE")]), SOURCES)
+        build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID, "MAYBE")]), SOURCES)
 
 
 def test_repo_has_no_tt05_approvals_yet():
     assert not (REPO_PACKS / "approvals" / "TT05_2026.json").exists()
+
+
+# ---- loading fails closed at run time -----------------------------------------------------------
+
+def _pack_dir_with(tmp_path, mutate):
+    dest = tmp_path / "packs"
+    shutil.copytree(REPO_PACKS, dest)
+    f = dest / "TT05_2026.json"
+    data = json.loads(f.read_text(encoding="utf-8"))
+    mutate(data)
+    f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return dest
+
+
+def _approve(label):
+    def mutate(data):
+        c = data["clauses"][0]
+        c["approval_status"], c["approved_by"], c["source_verified"] = "APPROVED", "CEO, 2026-12-03", label
+    return mutate
+
+
+@pytest.mark.parametrize("label", [NOT_YET, "CHƯA ĐỐI CHIẾU (nội dung đã đổi sau lần đối chiếu)",
+                                   "LỆCH BẢN GỐC, chưa đối chiếu lại"])
+def test_load_packs_refuses_approved_clause_with_unverified_source(tmp_path, label):
+    from hstk.rulepack import load_packs
+
+    pack_dir = _pack_dir_with(tmp_path, _approve(label))
+    with pytest.raises(ValueError, match=CID):
+        load_packs(pack_dir, ["TT05_2026.json"])
+
+
+def test_load_packs_accepts_approved_clause_with_verified_source(tmp_path):
+    from hstk.rulepack import load_packs
+
+    pack_dir = _pack_dir_with(tmp_path, _approve("CEO, 2026-12-03"))
+    assert load_packs(pack_dir, ["TT05_2026.json"])[0].clauses[0].approval_status == ApprovalStatus.APPROVED
+
+
+def test_load_packs_check_applies_only_to_flagged_packs(tmp_path):
+    from hstk.rulepack import load_packs
+
+    def mutate(data):
+        _approve(NOT_YET)(data)
+        data["requires_source_verification"] = False
+    pack_dir = _pack_dir_with(tmp_path, mutate)
+    assert load_packs(pack_dir, ["TT05_2026.json"])[0].clauses[0].approval_status == ApprovalStatus.APPROVED
+
+
+def test_cli_audit_exits_2_on_unverified_approved_clause(tmp_path, monkeypatch, capsys):
+    from fake_dossier import make_fake_dossier
+    from hstk.cli import main
+    from hstk.profile import save_profile
+
+    root = tmp_path / "d"
+    profile = make_fake_dossier(root)
+    profile.active_packs = ["TT05_2026.json"]
+    save_profile(profile)
+    monkeypatch.setenv("HSTK_PACK_DIR", str(_pack_dir_with(tmp_path, _approve(NOT_YET))))
+    assert main(["audit", str(root), "--run-id", "z"]) == 2
+    assert CID in capsys.readouterr().out
+    assert not (root / "_hstk" / "du_kien").exists()
 
 
 # ---- the old generator still works on top of packgen --------------------------------------------
@@ -427,10 +662,11 @@ def test_quotes_are_verbatim_in_transcription():
     text = Path(os.environ["HSTK_TT05_TEXT"]).read_text(encoding="utf-8")
     pages = _normalised_pages(text)
     for e in data["entries"]:
-        window = pages[e["page"]] + " " + pages.get(e["page"] + 1, "")
-        for seg in e["quote"].split(sep):
+        parts = e["quote"].split(sep)
+        # a single-segment entry is one segment on the entry's page; a multi-segment entry names a page per segment
+        spans = e["segments"] if len(parts) > 1 else [{"page": e["page"]}]
+        assert len(spans) == len(parts), e["clause_id"]
+        for seg, span in zip(parts, spans):
+            window = pages[span["page"]] + " " + pages.get(span["page"] + 1, "")
             assert seg and seg in window, (e["clause_id"], seg[:60])
-        # the quote starts on the page it names, not on the following one
-        assert e["quote"].split(sep)[0] in pages[e["page"]] + " " + pages.get(e["page"] + 1, "")
-        first = e["quote"].split(sep)[0]
-        assert first[:40] in pages[e["page"]], (e["clause_id"], "bắt đầu không ở trang đã ghi")
+            assert seg[:40] in pages[span["page"]], (e["clause_id"], "bắt đầu không ở trang đã ghi", seg[:40])

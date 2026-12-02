@@ -20,8 +20,22 @@ def load_packs(pack_dir: Path, active: list[str]) -> list[RulePack]:
         path = Path(pack_dir) / name
         if not path.is_file():
             raise FileNotFoundError(f"Không tìm thấy gói luật: {name}")
-        packs.append(RulePack.model_validate_json(path.read_text(encoding="utf-8")))
+        pack = RulePack.model_validate_json(path.read_text(encoding="utf-8"))
+        _refuse_unverified_approvals(pack)
+        packs.append(pack)
     return packs
+
+
+def _refuse_unverified_approvals(pack: RulePack) -> None:
+    """Fail closed: in a pack that requires source verification no APPROVED clause may carry an unverified source."""
+    if not pack.requires_source_verification:
+        return
+    bad = [c.clause_id for c in pack.clauses
+           if c.approval_status == ApprovalStatus.APPROVED
+           and c.source_verified.startswith(("CHƯA ĐỐI CHIẾU", "LỆCH"))]
+    if bad:
+        raise ValueError(f"Gói {pack.pack_id} có điều khoản đã duyệt nhưng nguồn trích dẫn chưa đối chiếu: "
+                         f"{', '.join(bad)}. Không chạy gói này; sinh lại gói sau khi đối chiếu nguồn.")
 
 
 def runnable_clauses(packs: list[RulePack], mark: str) -> list[Clause]:

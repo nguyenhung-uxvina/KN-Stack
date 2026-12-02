@@ -12,41 +12,47 @@ DEFAULT_APPROVALS = PACKS / "approvals" / "TT05_2026.json"
 DEFAULT_SOURCES = PACKS / "sources" / "TT05_2026.json"
 EDITION = "2026.1"
 ALL = ["T", "A", "B"]
-REQ_BASE = [["BV:cover"], ["sheets"], ["ĐK:body"], ["TM:body", "TH:body"]]
+REQ_BASE = [["sheets"], ["ĐK:body"], ["TM:body", "TH:body"]]  # a cover is not a component under Điều 8
 DOCS = {"requires_profile": "documents"}
 PL3_CODES = [f"{n:02d}" for n in range(1, 20)]
 
 # (clause_id suffix, kind, rule_id, params, required fact kinds, marks, scope, test cases)
 CLAUSES = [
  ("D8_K1C_COMPONENTS", "MACHINE", "DOSSIER_COMPONENTS", {"required": REQ_BASE}, [], ["T"],
-  "Bộ tài liệu dấu T có bìa và bộ bản vẽ (có tệp tờ), điều kiện kỹ thuật (thân), và thuyết minh kỹ thuật (thân) "
-  "hoặc tài liệu gộp thuyết minh và hướng dẫn sử dụng (thân); hướng dẫn sử dụng chỉ bắt buộc khi có.",
+  "Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. "
+  "Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) "
+  "được tính là có thuyết minh kỹ thuật.",
   [("test_components_mark_t_clean", "PASS", "Hồ sơ dấu T đủ thành phần"),
    ("test_components_mark_t_missing_dk", "FAIL", "Thiếu điều kiện kỹ thuật"),
    ("test_components_run_without_any_document", "FAIL", "Không khai tài liệu nào: báo thiếu, không phải thiếu bằng chứng")]),
  ("D8_K1D_COMPONENTS", "MACHINE", "DOSSIER_COMPONENTS", {"required": REQ_BASE + [["HS:body", "TH:body"]]}, [], ["A", "B"],
-  "Như thành phần dấu T, thêm hướng dẫn sử dụng (thân) hoặc tài liệu gộp thuyết minh và hướng dẫn sử dụng (thân), "
-  "vì với dấu A, B hướng dẫn sử dụng là bắt buộc.",
+  "Bộ tài liệu dấu A, B có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật, thuyết minh kỹ thuật "
+  "và hướng dẫn sử dụng (bắt buộc). Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» "
+  "(ký hiệu TH theo Điều 17 khoản 3 điểm e) được tính là có cả thuyết minh kỹ thuật và hướng dẫn sử dụng.",
   [("test_components_mark_a_requires_hs", "FAIL", "Hồ sơ dấu A chỉ có thuyết minh kỹ thuật, thiếu hướng dẫn sử dụng"),
    ("test_components_mark_a_th_replaces_hs", "PASS", "Tài liệu gộp thuyết minh và hướng dẫn thay được hướng dẫn sử dụng")]),
- ("D16_K5A_SYMBOL_CHARSET", "MACHINE", "PRODUCT_SYMBOL_FORMAT", {"check": "charset"}, [], ALL,
-  "Ký hiệu sản phẩm khai trong bản khai chỉ gồm chữ Latin in hoa (kể cả Đ), chữ số và dấu gạch nối; "
-  "không có dấu chấm, khoảng trắng hay ký tự khác.",
+ ("D16_K5A_SYMBOL_CHARSET", "MACHINE", "PRODUCT_SYMBOL_FORMAT", {"check": "charset", "allowed": "A-ZĐ0-9,x×-"}, [], ALL,
+  "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. "
+  "Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân trong phần thông số. Chữ Đ được chấp nhận theo "
+  "ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) "
+  "bị coi là sai — đây là cách hiểu của người dựng luật, chờ CEO duyệt.",
   [("test_symbol_charset_and_length", "FAIL", "Ký hiệu có chữ thường, dấu chấm hoặc khoảng trắng"),
+   ("test_symbol_charset_accepts_decimal_and_multiply", "PASS", "Dấu phẩy và dấu nhân trong phần thông số được chấp nhận"),
+   ("test_symbol_charset_rejects_accented_capitals", "FAIL", "Chữ in hoa có dấu ngoài Đ bị coi là sai"),
    ("test_symbol_clean_passes", "PASS", "Ký hiệu hợp lệ")]),
  ("D16_K5B_SYMBOL_LENGTH", "MACHINE", "PRODUCT_SYMBOL_FORMAT", {"check": "length", "max_len": 12}, [], ALL,
   "Ký hiệu sản phẩm khai trong bản khai không quá 12 ký tự.",
   [("test_symbol_charset_and_length", "FAIL", "Ký hiệu 13 ký tự"),
    ("test_symbol_clean_passes", "PASS", "Ký hiệu hợp lệ")]),
  ("D17_K2_CODE_STRUCTURE", "MACHINE", "DESIGN_CODE_STRUCTURE", {}, ["title_block"], ALL,
-  "Mọi ký hiệu trên ô tên bản vẽ và trong cây sản phẩm có dạng mã ngành hai chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm "
-  "số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, tuỳ chọn gạch nối và số phương án; mã ngành và ký hiệu sản phẩm trùng bản khai.",
+  "Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm "
+  "số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, tuỳ chọn gạch nối và số phương án. Ngoài câu chữ thông tư, "
+  "luật còn kiểm mã ngành và ký hiệu sản phẩm trong mã hiệu trùng với bản khai của hồ sơ (kiểm nhất quán nội bộ).",
   [("test_code_structure", "FAIL", "Nhóm một chữ số, sai mã ngành, sai ký hiệu sản phẩm"),
    ("test_code_structure_variant_clean", "PASS", "Ký hiệu có số phương án đúng dạng")]),
  ("D17_K2DD_TEXT_DOC_NO_GROUPS", "MACHINE", "TEXT_DOC_SYMBOL",
   {**DOCS, "check": "no_groups", "doc_types": ["ĐK", "TM", "HS", "TH", "PM"]}, ["doc_file"], ALL,
-  "Ký hiệu của tài liệu bằng chữ (điều kiện kỹ thuật, thuyết minh, hướng dẫn sử dụng, tài liệu gộp, phân tích và thiết kế phần mềm) "
-  "không mang nhóm số hiệu: đúng mã ngành, ký hiệu sản phẩm, một khoảng trắng và hai chữ cái loại tài liệu.",
+  "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết.",
   [("test_text_doc_symbol", "FAIL", "Tài liệu bằng chữ mang nhóm số hiệu"),
    ("test_text_doc_symbol_tt_exempt", "PASS", "Tài liệu loại TT nằm ngoài phạm vi luật")]),
  ("D17_K4_DRAWING_SET_SYMBOL", "MACHINE", "TEXT_DOC_SYMBOL",

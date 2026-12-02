@@ -11,16 +11,13 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Bộ tài liệu dấu T có bìa và bộ bản vẽ (có tệp tờ), điều kiện kỹ thuật (thân), và thuyết minh kỹ thuật (thân) hoặc tài liệu gộp thuyết minh và hướng dẫn sử dụng (thân); hướng dẫn sử dụng chỉ bắt buộc khi có.",
+      "scope": "Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) được tính là có thuyết minh kỹ thuật.",
       "check_kind": "MACHINE",
       "rule_id": "DOSSIER_COMPONENTS",
       "severity": "BLOCKER",
       "required_fact_kinds": [],
       "params": {
         "required": [
-          [
-            "BV:cover"
-          ],
           [
             "sheets"
           ],
@@ -33,7 +30,7 @@
           ]
         ]
       },
-      "source_quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T;",
+      "source_quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T; [...] e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH",
       "source_verified": "CHƯA ĐỐI CHIẾU",
       "applies_to_marks": [
         "T"
@@ -57,7 +54,7 @@
       ],
       "approval_status": "PENDING",
       "approved_by": null,
-      "source_ref": "Điều 8 khoản 1 điểm c",
+      "source_ref": "Điều 8 khoản 1 điểm c; Điều 17 khoản 3 điểm e",
       "source_page": 6
     },
     {
@@ -66,16 +63,13 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Như thành phần dấu T, thêm hướng dẫn sử dụng (thân) hoặc tài liệu gộp thuyết minh và hướng dẫn sử dụng (thân), vì với dấu A, B hướng dẫn sử dụng là bắt buộc.",
+      "scope": "Bộ tài liệu dấu A, B có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật, thuyết minh kỹ thuật và hướng dẫn sử dụng (bắt buộc). Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) được tính là có cả thuyết minh kỹ thuật và hướng dẫn sử dụng.",
       "check_kind": "MACHINE",
       "rule_id": "DOSSIER_COMPONENTS",
       "severity": "BLOCKER",
       "required_fact_kinds": [],
       "params": {
         "required": [
-          [
-            "BV:cover"
-          ],
           [
             "sheets"
           ],
@@ -92,7 +86,7 @@
           ]
         ]
       },
-      "source_quote": "d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có);",
+      "source_quote": "d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có); [...] e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH",
       "source_verified": "CHƯA ĐỐI CHIẾU",
       "applies_to_marks": [
         "A",
@@ -112,7 +106,7 @@
       ],
       "approval_status": "PENDING",
       "approved_by": null,
-      "source_ref": "Điều 8 khoản 1 điểm d",
+      "source_ref": "Điều 8 khoản 1 điểm d; Điều 17 khoản 3 điểm e",
       "source_page": 6
     },
     {
@@ -121,15 +115,16 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Ký hiệu sản phẩm khai trong bản khai chỉ gồm chữ Latin in hoa (kể cả Đ), chữ số và dấu gạch nối; không có dấu chấm, khoảng trắng hay ký tự khác.",
+      "scope": "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân trong phần thông số. Chữ Đ được chấp nhận theo ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai — đây là cách hiểu của người dựng luật, chờ CEO duyệt.",
       "check_kind": "MACHINE",
       "rule_id": "PRODUCT_SYMBOL_FORMAT",
       "severity": "BLOCKER",
       "required_fact_kinds": [],
       "params": {
-        "check": "charset"
+        "check": "charset",
+        "allowed": "A-ZĐ0-9,x×-"
       },
-      "source_quote": "a) Ký hiệu sản phẩm bao gồm các ký tự latin, chữ in hoa, số, dấu gạch nối; không sử dụng ký tự dấu chấm (.) và dấu cách (khoảng trống);",
+      "source_quote": "a) Ký hiệu sản phẩm bao gồm các ký tự latin, chữ in hoa, số, dấu gạch nối; không sử dụng ký tự dấu chấm (.) và dấu cách (khoảng trống); [...] Thông số nhận dạng sản phẩm trong ký hiệu sản phẩm không bao gồm đơn vị đo lường của thông số đó; trường hợp thông số lẻ cho phép chỉ sử dụng phần nguyên của thông số; khi cần thiết phải có cả phần lẻ phải dùng dấu phẩy (,) giữa phần nguyên và phần lẻ của thông số; trường hợp sử dụng nhiều hơn một thông số nhận dạng thì giữa các thông số phải có dấu nhân (×) có cỡ dấu bằng hai phần ba (2/3) cỡ chữ số của thông số. Ví dụ: Đạn bắn tỉa 7,62×51 mm; [...] Ví dụ: Đạn cối 100mm, tác dụng nổ phá sát thương, ký hiệu: ĐC-100-PST.",
       "source_verified": "CHƯA ĐỐI CHIẾU",
       "applies_to_marks": [
         "T",
@@ -143,6 +138,16 @@
           "description": "Ký hiệu có chữ thường, dấu chấm hoặc khoảng trắng"
         },
         {
+          "name": "test_symbol_charset_accepts_decimal_and_multiply",
+          "expected": "PASS",
+          "description": "Dấu phẩy và dấu nhân trong phần thông số được chấp nhận"
+        },
+        {
+          "name": "test_symbol_charset_rejects_accented_capitals",
+          "expected": "FAIL",
+          "description": "Chữ in hoa có dấu ngoài Đ bị coi là sai"
+        },
+        {
           "name": "test_symbol_clean_passes",
           "expected": "PASS",
           "description": "Ký hiệu hợp lệ"
@@ -150,7 +155,7 @@
       ],
       "approval_status": "PENDING",
       "approved_by": null,
-      "source_ref": "Điều 16 khoản 5 điểm a",
+      "source_ref": "Điều 16 khoản 5 điểm a, d, g",
       "source_page": 13
     },
     {
@@ -198,7 +203,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Mọi ký hiệu trên ô tên bản vẽ và trong cây sản phẩm có dạng mã ngành hai chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, tuỳ chọn gạch nối và số phương án; mã ngành và ký hiệu sản phẩm trùng bản khai.",
+      "scope": "Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, tuỳ chọn gạch nối và số phương án. Ngoài câu chữ thông tư, luật còn kiểm mã ngành và ký hiệu sản phẩm trong mã hiệu trùng với bản khai của hồ sơ (kiểm nhất quán nội bộ).",
       "check_kind": "MACHINE",
       "rule_id": "DESIGN_CODE_STRUCTURE",
       "severity": "BLOCKER",
@@ -206,7 +211,7 @@
         "title_block"
       ],
       "params": {},
-      "source_quote": "Mã hiệu tài liệu thiết kế gồm nhóm các ký tự chữ in hoa, số, dấu chấm (.) và dấu gạch nối (-) xác định cho từng tài liệu thiết kế sản phẩm theo ngành, ký hiệu sản phẩm, số hiệu xác định cấu trúc sản phẩm và các ký hiệu khác để phân biệt sản phẩm. Mã hiệu tài liệu thiết kế gồm: a) Mã ngành sản phẩm gồm hai (02) chữ số thực hiện theo quy định tại Phụ lục III ban hành kèm theo Thông tư này; b) Ký hiệu sản phẩm quy định tại Điều 16 Thông tư này được đặt sau mã ngành sản phẩm và cách bằng dấu chấm (.); [...] Số hiệu tài liệu thiết kế gồm các nhóm chữ số Ả rập cách nhau bằng dấu chấm (.), bao gồm: Số hiệu của các nhóm tổ hợp (khuyến nghị số lượng nhóm tổ hợp không quá 05 nhóm), số hiệu đơn vị lắp (01 nhóm), số hiệu chi tiết (01 nhóm). Mỗi nhóm tùy theo số lượng tổ hợp, đơn vị lắp, chi tiết trong cấu trúc sản phẩm sử dụng 02 (nếu số lượng không quá 100) đến 03 chữ số Ả rập. [...] d) Đối với sản phẩm, bộ phận, chi tiết có nhiều hơn một phương án cấu tạo, bản vẽ các phương án có số của phương án đặt sau số hiệu tài liệu thiết kế sản phẩm và cách số hiệu tài liệu thiết kế sản phẩm bằng dấu gạch nối (-);",
+      "source_quote": "Mã hiệu tài liệu thiết kế gồm nhóm các ký tự chữ in hoa, số, dấu chấm (.) và dấu gạch nối (-) xác định cho từng tài liệu thiết kế sản phẩm theo ngành, ký hiệu sản phẩm, số hiệu xác định cấu trúc sản phẩm và các ký hiệu khác để phân biệt sản phẩm. Mã hiệu tài liệu thiết kế gồm: a) Mã ngành sản phẩm gồm hai (02) chữ số thực hiện theo quy định tại Phụ lục III ban hành kèm theo Thông tư này; b) Ký hiệu sản phẩm quy định tại Điều 16 Thông tư này được đặt sau mã ngành sản phẩm và cách bằng dấu chấm (.); c) Số hiệu tài liệu thiết kế được chia nhóm theo sơ đồ cấu thành sản phẩm, bao gồm: [...] Số hiệu tài liệu thiết kế gồm các nhóm chữ số Ả rập cách nhau bằng dấu chấm (.), bao gồm: Số hiệu của các nhóm tổ hợp (khuyến nghị số lượng nhóm tổ hợp không quá 05 nhóm), số hiệu đơn vị lắp (01 nhóm), số hiệu chi tiết (01 nhóm). Mỗi nhóm tùy theo số lượng tổ hợp, đơn vị lắp, chi tiết trong cấu trúc sản phẩm sử dụng 02 (nếu số lượng không quá 100) đến 03 chữ số Ả rập. Số hiệu tài liệu thiết kế sản phẩm đặt sau ký hiệu sản phẩm và cách ký hiệu sản phẩm bằng dấu chấm (.); [...] d) Đối với sản phẩm, bộ phận, chi tiết có nhiều hơn một phương án cấu tạo, bản vẽ các phương án có số của phương án đặt sau số hiệu tài liệu thiết kế sản phẩm và cách số hiệu tài liệu thiết kế sản phẩm bằng dấu gạch nối (-);",
       "source_verified": "CHƯA ĐỐI CHIẾU",
       "applies_to_marks": [
         "T",
@@ -236,7 +241,7 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Ký hiệu của tài liệu bằng chữ (điều kiện kỹ thuật, thuyết minh, hướng dẫn sử dụng, tài liệu gộp, phân tích và thiết kế phần mềm) không mang nhóm số hiệu: đúng mã ngành, ký hiệu sản phẩm, một khoảng trắng và hai chữ cái loại tài liệu.",
+      "scope": "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết.",
       "check_kind": "MACHINE",
       "rule_id": "TEXT_DOC_SYMBOL",
       "severity": "BLOCKER",
