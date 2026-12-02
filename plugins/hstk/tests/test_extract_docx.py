@@ -254,7 +254,7 @@ def test_deleted_text_and_field_code_ignored_inserted_kept(tmp_path):
 
 def test_special_characters(tmp_path):
     body = _p(_t("a"), "<w:r><w:tab/></w:r>", _t("b"), "<w:r><w:br/></w:r>", _t("c"), "<w:r><w:cr/></w:r>",
-              "<w:r><w:noBreakHyphen/></w:r>", _t("d"), "<w:r><w:softHyphen/></w:r>", _t("e f"))
+              "<w:r><w:noBreakHyphen/></w:r>", _t("d"), "<w:r><w:softHyphen/></w:r>", _t("e\u00a0f"))
     profile, entry = _custom(tmp_path, body)
     (para,) = [f for f in _run(profile, entry) if f.kind == "doc_para"]
     assert para.value["text"] == "a b c -de f"
@@ -271,13 +271,13 @@ def test_header_and_footer_after_body(tmp_path):
 
 
 def test_nbsp_separator_kept_in_symbol(tmp_path):
-    profile, entry = _custom(tmp_path, _p(_t("Mã 99.XX-00.00.01 TM, xong")))
+    profile, entry = _custom(tmp_path, _p(_t("Mã 99.XX-00.00.01\u00a0TM, xong")))
     (sym,) = [f for f in _run(profile, entry) if f.kind == "doc_symbol"]
-    assert sym.value["sep"] == " " and sym.value["doc_suffix"] == "TM"
+    assert sym.value["sep"] == "\u00a0" and sym.value["doc_suffix"] == "TM"
     assert sym.value["code"] == "99.XX-00.00.01" and sym.value["groups"] == ".00.01"
-    assert sym.value["symbol"] == "99.XX-00.00.01 TM"
+    assert sym.value["symbol"] == "99.XX-00.00.01\u00a0TM"
     (para,) = [f for f in _run(profile, entry) if f.kind == "doc_para"]
-    assert " " not in para.value["text"]
+    assert "\u00a0" not in para.value["text"]
 
 
 def test_symbol_rules(tmp_path):

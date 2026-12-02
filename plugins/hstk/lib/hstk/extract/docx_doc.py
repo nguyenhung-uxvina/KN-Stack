@@ -153,7 +153,7 @@ def _symbol_pattern(profile):
         return None
     return re.compile(
         r"(?<![0-9A-Za-zÀ-ỹ])" + re.escape(profile.industry_code) + r"\." + re.escape(profile.product_symbol)
-        + r"(?P<groups>(?:\.[0-9A-ZĐ\-]+)*)(?P<sep>[  \t]+)(?P<suffix>" + _SUFFIXES + r")"
+        + r"(?P<groups>(?:\.[0-9A-ZĐ\-]+)*)(?P<sep>[ \u00a0\t]+)(?P<suffix>" + _SUFFIXES + r")"
         + r"(?![0-9A-Za-zÀ-ỹ])")
 
 
