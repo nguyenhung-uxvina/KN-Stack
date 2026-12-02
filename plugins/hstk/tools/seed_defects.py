@@ -38,6 +38,10 @@ def _under(profile: DossierProfile, rel: str) -> Path:
     return path
 
 
+def _rel(profile: DossierProfile, path: Path) -> str:
+    return path.relative_to(Path(profile.root).resolve()).as_posix()
+
+
 def _sheet_dxf(profile: DossierProfile, n: int) -> Path:
     sf = discover_sheets(profile).get(n)
     if sf is None or not sf.dxf:
@@ -96,8 +100,9 @@ def _wrong_pdf_size(profile, item):
     sf = discover_sheets(profile)[n]
     if not sf.pdf:
         raise ValueError(f"không có PDF cho tờ {n}")
-    render_sheet_pdf(path, _under(profile, sf.pdf), (w, h), landscape=w > h)
-    out = [_exp("PDF_SIZE_MATCH_FRAME", n)]
+    pdf = _under(profile, sf.pdf)
+    render_sheet_pdf(path, pdf, (w, h), landscape=w > h)
+    out = [_exp("PDF_SIZE_MATCH_FRAME", n, _rel(profile, pdf))]
     if profile.combined is not None:
         out.append(_exp("COMBINED_PDF_MATCH", None, profile.combined.pdf))
     return out
@@ -117,17 +122,17 @@ def _retired_term(profile, item):
         raise ValueError("không thấy chữ trong ô tên")
     _set_text(best[1], f"{_raw_text(best[1])} ({term})")
     doc.saveas(path)
-    return [_exp("RETIRED_TERM_ABSENT", n)]
+    return [_exp("RETIRED_TERM_ABSENT", n, _rel(profile, path))]
 
 
 def _bad_sheet_ref(profile, item):
     _add_note(profile, item["sheet"], f"xem tờ {item['value']}")
-    return [_exp("SHEET_REF_IN_RANGE", item["sheet"])]
+    return [_exp("SHEET_REF_IN_RANGE", item["sheet"], _rel(profile, _sheet_dxf(profile, item["sheet"])))]
 
 
 def _absent_doc_ref(profile, item):
     _add_note(profile, item["sheet"], item["text"])
-    return [_exp("ABSENT_DOC_REF", item["sheet"])]
+    return [_exp("ABSENT_DOC_REF", item["sheet"], _rel(profile, _sheet_dxf(profile, item["sheet"])))]
 
 
 def _odd_text_height(profile, item):
@@ -140,7 +145,7 @@ def _odd_text_height(profile, item):
         raise ValueError(f"không có chữ với handle {item['handle']}")
     e.dxf.set("char_height" if e.dxftype() == "MTEXT" else "height", item["height_mm"] * upm)
     doc.saveas(path)
-    return [_exp("TEXT_HEIGHT_STANDARD", n)]
+    return [_exp("TEXT_HEIGHT_STANDARD", n, _rel(profile, path))]
 
 
 def _bom_cell(profile, item):
@@ -160,7 +165,7 @@ def _bom_cell(profile, item):
         if " ".join(plain.split()) == old and abs(pt.y - row_y) < upm:
             _set_text(e, new)
             doc.saveas(path)
-            return [_exp("BOM_ROW_MATCH_TREE", n)]
+            return [_exp("BOM_ROW_MATCH_TREE", n, _rel(profile, path))]
     raise ValueError(f"không thấy ô «{old}» ở dòng {row} của bảng kê tờ {n}")
 
 
@@ -236,7 +241,8 @@ def seed(src_root: Path, dst_root: Path, spec: list[dict]) -> list[dict]:
     try:
         shutil.copytree(src, dst)
         for d in ("phat_hien", "du_kien", "bao_cao"):  # carried-over results and waivers must not hide seeded findings
-            shutil.rmtree(dst / PROFILE_DIR / d, ignore_errors=True)
+            if (dst / PROFILE_DIR / d).exists():
+                shutil.rmtree(dst / PROFILE_DIR / d)
         profile = load_profile(dst)
         profile.root = str(dst)
         save_profile(profile)
@@ -254,12 +260,15 @@ def seed(src_root: Path, dst_root: Path, spec: list[dict]) -> list[dict]:
             json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return result
     except BaseException as exc:
-        try:
-            shutil.rmtree(dst)
-        except OSError as rm_exc:
-            raise ValueError(f"{exc} — và không xoá được thư mục đích {dst}: {rm_exc}") from exc
         if dst.exists():
-            raise ValueError(f"{exc} — và không xoá hết được thư mục đích {dst}") from exc
+            try:
+                shutil.rmtree(dst)
+            except OSError as rm_exc:
+                if not isinstance(exc, Exception):  # KeyboardInterrupt, SystemExit: never converted
+                    raise
+                raise ValueError(f"{exc} — và không xoá được thư mục đích {dst}: {rm_exc}") from exc
+            if dst.exists() and isinstance(exc, Exception):
+                raise ValueError(f"{exc} — và không xoá hết được thư mục đích {dst}") from exc
         raise
 
 

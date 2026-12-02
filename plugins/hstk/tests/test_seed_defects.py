@@ -1,4 +1,5 @@
 import hashlib
+from collections import Counter
 import importlib.util
 import json
 import shutil
@@ -39,18 +40,17 @@ def _sha(root: Path) -> dict[str, str]:
             for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def _fail_keys(root: Path, tmp_path: Path) -> set[tuple]:
+def _fail_keys(root: Path, tmp_path: Path) -> Counter:
     profile = load_profile(root)
     pack_dir = approved_pack_dir(tmp_path)
     packs = load_packs(pack_dir, load_active(pack_dir))
     res = run_audit(profile, extract_all(profile), packs)
-    # a sheet number identifies its document; sheetless findings are keyed by their document
-    return {(f.clause_id, f.locators[0].sheet, None if f.locators[0].sheet is not None else f.locators[0].document)
-            for f in res.findings if f.result.value == "FAIL"}
+    return Counter((f.clause_id, f.locators[0].sheet, f.locators[0].document)
+                   for f in res.findings if f.result.value == "FAIL")
 
 
-def _expected_keys(items: list[dict]) -> set[tuple]:
-    return {(e["clause_id"], e["sheet"], e["document"] if e["sheet"] is None else None) for it in items for e in it["expected"]}
+def _expected_keys(items: list[dict]) -> Counter:
+    return Counter((e["clause_id"], e["sheet"], e["document"]) for it in items for e in it["expected"])
 
 
 def _first_text_handle(root: Path, sheet: int) -> str:
@@ -68,7 +68,7 @@ def _first_text_handle(root: Path, sheet: int) -> str:
 
 def test_clean_fake_has_no_fail(tmp_path):
     make_fake_dossier(tmp_path / "src")
-    assert _fail_keys(tmp_path / "src", tmp_path) == set()
+    assert _fail_keys(tmp_path / "src", tmp_path) == Counter()
 
 
 @pytest.mark.parametrize("kind", sorted(CASES))
@@ -82,7 +82,9 @@ def test_seed_each_type_detected(tmp_path, kind):
     items = sd.seed(src, tmp_path / "dst", [spec])
     assert _sha(src) == before
     assert len(items) == 1 and items[0]["defect"] == spec
-    assert _fail_keys(tmp_path / "dst", tmp_path) == _expected_keys(items)
+    got = _fail_keys(tmp_path / "dst", tmp_path)
+    assert got == _expected_keys(items)
+    assert sum(got.values()) == sum(len(it["expected"]) for it in items)
     assert all(e["clause_id"].startswith("NOI_BO_WX:") for e in items[0]["expected"])
     written = json.loads((tmp_path / "dst" / "_hstk" / "cay_loi_ky_vong.json").read_text(encoding="utf-8"))
     assert written == items
@@ -95,7 +97,7 @@ def test_seed_multiple_items(tmp_path):
     spec = [CASES["retired_term"], CASES["bad_sheet_ref"] | {"sheet": 3}, CASES["combined_extra_entity"] | {"sheet": 1}]
     items = sd.seed(src, tmp_path / "dst", spec)
     assert _fail_keys(tmp_path / "dst", tmp_path) == _expected_keys(items)
-    assert len(_expected_keys(items)) == 3
+    assert sum(_expected_keys(items).values()) == 3
 
 
 def test_seed_refuses_existing_dst(tmp_path):
@@ -205,3 +207,48 @@ def test_seed_drops_run_outputs_and_waivers(tmp_path):
     assert not any((h / d).exists() for d in ("phat_hien", "du_kien", "bao_cao"))
     assert not (tmp_path / "dst" / WAIVER_FILE).exists()
     assert (src / WAIVER_FILE).is_file()
+
+
+def test_expected_items_always_name_a_document(tmp_path):
+    src = tmp_path / "src"
+    make_fake_dossier(src)
+    spec = [dict(v) for v in CASES.values()]
+    spec[[c["type"] for c in spec].index("odd_text_height")]["handle"] = _first_text_handle(src, 2)
+    for it in sd.seed(src, tmp_path / "dst", spec):
+        assert all(e["document"] for e in it["expected"]), it
+
+
+def test_seed_copy_fails_before_dst_exists(tmp_path, monkeypatch):
+    make_fake_dossier(tmp_path / "src")
+
+    def boom(*a, **k):
+        raise OSError("no access")
+
+    monkeypatch.setattr(sd.shutil, "copytree", boom)
+    with pytest.raises(OSError, match="no access"):
+        sd.seed(tmp_path / "src", tmp_path / "dst", [])
+
+
+def test_seed_keyboard_interrupt_propagates_unchanged(tmp_path, monkeypatch):
+    make_fake_dossier(tmp_path / "src")
+    monkeypatch.setitem(sd.HANDLERS, "retired_term", lambda p, i: (_ for _ in ()).throw(KeyboardInterrupt()))
+    with pytest.raises(KeyboardInterrupt):
+        sd.seed(tmp_path / "src", tmp_path / "dst", [CASES["retired_term"]])
+    assert not (tmp_path / "dst").exists()
+
+
+def test_seed_run_folder_removal_error_is_not_ignored(tmp_path, monkeypatch):
+    src = tmp_path / "src"
+    make_fake_dossier(src)
+    (src / "_hstk" / "phat_hien").mkdir()
+    real = sd.shutil.rmtree
+
+    def picky(path, *a, **k):
+        if Path(path).name == "phat_hien":
+            raise OSError("locked")
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(sd.shutil, "rmtree", picky)
+    with pytest.raises(OSError, match="locked"):
+        sd.seed(src, tmp_path / "dst", [])
+    assert not (tmp_path / "dst").exists()
