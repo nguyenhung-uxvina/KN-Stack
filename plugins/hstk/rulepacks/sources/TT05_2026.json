@@ -1,0 +1,139 @@
+{
+  "pack_id": "TT05_2026",
+  "document": "Thông tư 05/2026/TT-BQP ngày 14/01/2026",
+  "segment_separator": " [...] ",
+  "entries": [
+    {
+      "clause_id": "TT05:D8_K1C_COMPONENTS",
+      "source_ref": "Điều 8 khoản 1 điểm c",
+      "page": 6,
+      "quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T;",
+      "quote_sha256": "3dbb34234b42ca1be330fe94787feed70b245dada916974cfce66218698e6327",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D8_K1D_COMPONENTS",
+      "source_ref": "Điều 8 khoản 1 điểm d",
+      "page": 6,
+      "quote": "d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có);",
+      "quote_sha256": "5b5ef53f0e03a3ce068eb3a0e42275b2e10a2586bfa79261919dd6fbaeb82d5d",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D16_K5A_SYMBOL_CHARSET",
+      "source_ref": "Điều 16 khoản 5 điểm a",
+      "page": 13,
+      "quote": "a) Ký hiệu sản phẩm bao gồm các ký tự latin, chữ in hoa, số, dấu gạch nối; không sử dụng ký tự dấu chấm (.) và dấu cách (khoảng trống);",
+      "quote_sha256": "40e4092199d41e50192461edfca7f38330fe53f46de2ec89d057ddc70c57bfa2",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D16_K5B_SYMBOL_LENGTH",
+      "source_ref": "Điều 16 khoản 5 điểm b",
+      "page": 13,
+      "quote": "b) Ký hiệu sản phẩm không quá 12 ký tự;",
+      "quote_sha256": "24ba2b435ae059b4ef3a875aeab0f7546af2b672c7b4f56e4e34deec5a5e8044",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D17_K2_CODE_STRUCTURE",
+      "source_ref": "Điều 17 khoản 2 (điểm a, b, c, d)",
+      "page": 14,
+      "quote": "Mã hiệu tài liệu thiết kế gồm nhóm các ký tự chữ in hoa, số, dấu chấm (.) và dấu gạch nối (-) xác định cho từng tài liệu thiết kế sản phẩm theo ngành, ký hiệu sản phẩm, số hiệu xác định cấu trúc sản phẩm và các ký hiệu khác để phân biệt sản phẩm. Mã hiệu tài liệu thiết kế gồm: a) Mã ngành sản phẩm gồm hai (02) chữ số thực hiện theo quy định tại Phụ lục III ban hành kèm theo Thông tư này; b) Ký hiệu sản phẩm quy định tại Điều 16 Thông tư này được đặt sau mã ngành sản phẩm và cách bằng dấu chấm (.); [...] Số hiệu tài liệu thiết kế gồm các nhóm chữ số Ả rập cách nhau bằng dấu chấm (.), bao gồm: Số hiệu của các nhóm tổ hợp (khuyến nghị số lượng nhóm tổ hợp không quá 05 nhóm), số hiệu đơn vị lắp (01 nhóm), số hiệu chi tiết (01 nhóm). Mỗi nhóm tùy theo số lượng tổ hợp, đơn vị lắp, chi tiết trong cấu trúc sản phẩm sử dụng 02 (nếu số lượng không quá 100) đến 03 chữ số Ả rập. [...] d) Đối với sản phẩm, bộ phận, chi tiết có nhiều hơn một phương án cấu tạo, bản vẽ các phương án có số của phương án đặt sau số hiệu tài liệu thiết kế sản phẩm và cách số hiệu tài liệu thiết kế sản phẩm bằng dấu gạch nối (-);",
+      "quote_sha256": "b2416d2bb857a2a58e51517a82f6ce9f4760d19756b25d01bd69c7bca4ff67bb",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D17_K2DD_TEXT_DOC_NO_GROUPS",
+      "source_ref": "Điều 17 khoản 2 điểm đ",
+      "page": 15,
+      "quote": "đ) Số hiệu của cụm, bộ phận, chi tiết áp dụng cho các tài liệu thuộc Bản vẽ sản phẩm như danh mục bảng kê, bảng kê, bản vẽ lắp, sơ đồ, bản vẽ chi tiết và khi cụm, bộ phận, chi tiết được lập thành tài liệu riêng như một sản phẩm sản xuất độc lập. Đối với các tài liệu bằng chữ, không sử dụng cụm số hiệu này;",
+      "quote_sha256": "6345e1166895a541afdd5b523d1792c2dc00c7a0ce2fca62b78a141a1a3490b0",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D17_K4_DRAWING_SET_SYMBOL",
+      "source_ref": "Điều 17 khoản 4 (ví dụ «Bản vẽ sản phẩm: 10.SPL-30 BV»)",
+      "page": 16,
+      "quote": "Mã hiệu, ký hiệu tài liệu thiết kế sản phẩm, cụm, bộ phận, chi tiết được tạo thành theo cấu trúc sau: AA.B__B.XXX.YYY.ZZZ-T.CC-I.SSS PP [...] Bản vẽ sản phẩm: 10.SPL-30 BV; Điều kiện kỹ thuật: 10.SPL-30 ĐK;",
+      "quote_sha256": "6b1bbd7291724f0a1034763dd3bb453416a30400517bab4e6465cd780c77396c",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D17_K3_DOC_SUFFIX",
+      "source_ref": "Điều 17 khoản 3",
+      "page": 16,
+      "quote": "3. Ký hiệu tài liệu thiết kế là nhóm ký tự quy định dạng tài liệu thiết kế; nhóm ký tự này được đặt sau mã hiệu tài liệu thiết kế và cách mã hiệu tài liệu thiết kế bằng một khoảng trống tương ứng chiều rộng một ký tự. Ký hiệu tài liệu thiết kế gồm: a) Bản vẽ sản phẩm, bản vẽ sửa chữa: BV b) Điều kiện kỹ thuật: ĐK c) Điều kiện kỹ thuật sửa chữa: ĐS d) Thuyết minh kỹ thuật: TM đ) Hướng dẫn sử dụng: HS e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH g) Hướng dẫn sửa chữa: DS h) Phân tích và thiết kế phần mềm: PM i) Các dạng tài liệu thiết kế khác: Sử dụng ký hiệu quy định tại các tiêu chuẩn quốc gia hiện hành về hệ thống tài liệu thiết kế.",
+      "quote_sha256": "db951140daf7ab0cc5736f918f4b4caa85bf863b14724d6fba33fc2143a5d159",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:PL3_INDUSTRY_CODE",
+      "source_ref": "Phụ lục III",
+      "page": 53,
+      "quote": "Phụ lục III MÃ NGÀNH SẢN PHẨM (Kèm theo Thông tư số: 05 /2026/TT-BQP ngày 14 tháng 01 năm 2026 của Bộ trưởng Bộ Quốc phòng) Mã ngành sản phẩm được thống nhất với Điều 8 Thông tư số 06/2023/TT-BQP ngày 19 tháng 01 năm 2023 của Bộ Quốc phòng ban hành Điều lệ Công tác kỹ thuật Quân đội nhân dân Việt Nam. Số TT | Chuyên ngành kỹ thuật | Mã ngành 1 | Công binh | 01 2 | Công nghệ thông tin | 02 3 | Cơ yếu | 03 4 | Đạn dược | 04 5 | Đo lường | 05 6 | Hóa học - Phóng xạ | 06 7 | Khí tài điện tử - Quang học | 07 8 | Máy bay | 08 9 | Ra đa | 09 10 | Súng pháo | 10 11 | Tác chiến điện tử | 11 12 | Tàu thuyền | 12 13 | Tăng - Thiết giáp | 13 14 | Tên lửa | 14 15 | Thông tin | 15 16 | Tình báo - Trinh sát | 16 17 | Vũ khí dưới nước | 17 18 | Xe - Máy | 18 19 | Các chuyên ngành khác | 19",
+      "quote_sha256": "1110df694bcb0c258ec69116ac0566d3ee1cd6f7e1f8612d9f0ecb7c8b05e79a",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D7_K2_STAMP_POSITION",
+      "source_ref": "Điều 7 khoản 2",
+      "page": 5,
+      "quote": "2. Sử dụng dấu tài liệu thiết kế Dấu tài liệu thiết kế được đóng lên tài liệu thiết kế đã được phê duyệt, bao gồm cả bản gốc, bản chính, được sử dụng như sau: a) Đối với bản vẽ sản phẩm: Dấu được đóng tại vị trí chính giữa, phía trên dòng chữ ghi tên sản phẩm đối với tờ bìa, tờ phê duyệt và đóng tại vị trí góc trên, bên phải khung tên đối với tờ danh mục bảng kê, tờ bảng kê, tờ bản vẽ lắp sản phẩm; b) Đối với tài liệu bằng chữ: Dấu được đóng tại vị trí chính giữa, phía trên dòng chữ ghi tên sản phẩm đối với tờ bìa, tờ phê duyệt và tại góc trên, bên phải khung tên đối với tờ nội dung đầu tiên (tờ 1) của tài liệu.",
+      "quote_sha256": "63c3ad0e109f13c649d4ec81958b0d7c5e3a53a260b9a860cb0d038ba5f43c3a",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D16_K1C_NAMES",
+      "source_ref": "Điều 16 khoản 1 điểm c",
+      "page": 12,
+      "quote": "c) Tên sản phẩm và cụm, bộ phận, chi tiết của sản phẩm phải sử dụng tiếng Việt, yêu cầu ngắn gọn, phù hợp với thuật ngữ thường dùng, không nêu cụ thể các thông tin về công dụng, vị trí lắp đặt hoặc ghi kèm tên, ký hiệu các sản phẩm khác. Ví dụ: Không đặt tên “Giá để lắp kính ngắm”, thay bằng “Giá kính ngắm”; không đặt tên “Kính ngắm ngày đêm cho súng bắn tỉa SVĐ”, thay bằng “Kính ngắm ngày đêm KNNĐ-SVĐ”.",
+      "quote_sha256": "26c509b03a5536047ed378bba428e49eeedf9907afff624360dbd0253dfe333e",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    },
+    {
+      "clause_id": "TT05:D8_K1_OPTIONAL_PARTS",
+      "source_ref": "Điều 8 khoản 1 điểm c, d",
+      "page": 6,
+      "quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T; d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có);",
+      "quote_sha256": "b161983fb99463562c7d24e16642ecc125d33a8e6f654f058ade6dcdd3375962",
+      "status": "UNVERIFIED",
+      "verified_by": null,
+      "verified_on": null,
+      "note": ""
+    }
+  ]
+}
