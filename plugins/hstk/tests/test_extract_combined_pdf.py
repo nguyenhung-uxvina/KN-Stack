@@ -52,7 +52,8 @@ def test_pages_equal(tmp_path):
 
 def test_combined_cells_match_sheets(tmp_path):
     facts = extract_all(make_fake_dossier(tmp_path))
-    counts = {f.locator.sheet: f.value["with_extent"] for f in _of(facts, "entity_count")}
+    counts = {f.locator.sheet: f.value["with_extent"] for f in _of(facts, "entity_count")
+              if not f.value.get("reference")}
     cells = {f.value["sheet"]: f.value["total"] for f in _of(facts, "combined_cell")}
     assert cells == counts
     tot = _of(facts, "combined_total")[0].value

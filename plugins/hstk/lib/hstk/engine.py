@@ -19,6 +19,10 @@ from hstk.profile import DossierProfile
 from hstk.rulepack import runnable_clauses
 
 
+class NeedEvidence(Exception):
+    """Raised by a rule that cannot decide without evidence it does not have."""
+
+
 @dataclass
 class Violation:
     message: str
@@ -81,6 +85,19 @@ def _finding(clause: Clause, result: Result, state: SafeState, message: str,
     )
 
 
+def _applicable(profile: DossierProfile, clause: Clause) -> bool:
+    """False when clause.params['requires_profile'] (dotted path) hits a None on the profile."""
+    path = clause.params.get("requires_profile")
+    if not path:
+        return True
+    node = profile
+    for part in str(path).split("."):
+        node = getattr(node, part, None)
+        if node is None:
+            return False
+    return True
+
+
 def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack]) -> AuditResult:
     ctx = RuleContext(profile, facts)
     findings: list[Finding] = []
@@ -90,6 +107,8 @@ def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack])
     for clause in runnable_clauses(packs, profile.mark):
         if clause.check_kind == CheckKind.HUMAN:
             human.append(clause)
+            continue
+        if not _applicable(profile, clause):
             continue
         entry = REGISTRY.get(clause.rule_id or "")
         if entry is None:
@@ -110,6 +129,11 @@ def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack])
             for v in violations:
                 if not isinstance(v, Violation):
                     raise TypeError(f"luật trả về {type(v).__name__}, cần Violation")
+        except NeedEvidence as exc:
+            findings.append(_finding(
+                clause, Result.INDETERMINATE, SafeState.NEEDS_EVIDENCE,
+                f"Điều khoản {clause.clause_id}: {exc}"))
+            continue
         except Exception as exc:  # noqa: BLE001 - isolate faulty rules
             findings.append(_finding(
                 clause, Result.INDETERMINATE, SafeState.NEEDS_RULE_REVIEW,

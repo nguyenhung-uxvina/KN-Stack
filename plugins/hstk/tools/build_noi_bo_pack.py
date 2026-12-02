@@ -15,9 +15,14 @@ A = {
  "A7": "Đúng chuẩn mục 2.2 dòng 16; không chữ lẻ cỡ; không lớp nét liền chứa nét khuất, đường tâm",
  "A8": "Khổ đúng chiều khung; PDF khớp DXF hiện hành",
  "A9": "Chữ không tràn ô, không đè nét; tiêu đề không trùng ô tên",
+ "B1": "Khổ, vị trí, ký hiệu, tên, số lượng, chú thích khớp JSON",
  "B2": "Đúng quy ước mục 2.3 dòng 18",
  "B3": "Số trên bản vẽ lắp khớp bảng kê",
+ "C1": "Tổng các tờ = bộ gộp",
  "C2": "Không kích thước nào thiếu khối",
+ "C3": "Số trang = số tờ; từng trang trùng PDF tờ riêng",
+ "C4": "Chuyển ngược ra DXF khớp số thực thể theo loại",
+ "C5": "Không còn thư mục tạm `_oda_in`, `_oda_out`",
  "D1": "Mọi ký hiệu có trong cây sản phẩm; ký hiệu tài liệu thống nhất",
  "D2": "Trùng tên trên bản vẽ; không còn tên cũ",
  "D3": "Số tờ bản vẽ, số vị trí, số lượng, kích thước khớp bản vẽ và bảng kê",
@@ -25,6 +30,7 @@ A = {
  "D5": "Mục lục, danh mục hình, bảng đã cập nhật; số trang đúng",
  "D6": "Xuất sau lần sửa cuối; nội dung trùng .docx; số trang ghi trong danh mục",
  "D7": "TTKT, ĐKKT, TMKT thống nhất nhau về thông số và tên gọi",
+ "E2": "Ghi rõ «Tài liệu tham khảo — không thuộc bộ bản vẽ»; không mang ký hiệu, số tờ của bộ bản vẽ; tên gọi hiện hành",
  "E1": "Đủ bìa theo yêu cầu; ký hiệu trùng tài liệu; trang ngoài và trang phê duyệt trùng nhau",
  "E3": "Tên tệp, phiên bản, số trang, trạng thái đúng thực tế; «Việc còn lại» cập nhật",
  "F1": "Mỗi tài liệu chỉ còn một bản hiện hành; bản cũ chuyển ra thư mục lưu",
@@ -56,9 +62,24 @@ M = [
   [("test_line_style_wrong_dash_flagged","FAIL","Đoạn nét lệch chuẩn"),("test_clean_dossier_no_findings","PASS","Lớp nét khuất đúng chuẩn")]),
  ("PDF_SIZE_MATCH_FRAME","A8","MAJOR",["pdf_page","frame"],"Khổ trang PDF đúng khổ và chiều của khung",
   [("test_defect_gives_one_finding[wrong_pdf_size]","FAIL","PDF tờ 1 sai khổ"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("BOM_ROW_MATCH_TREE","B1","MAJOR",["bom_row","tree_bom_row"],"Từng dòng bảng kê khớp cây: số dòng, tên, ký hiệu, số lượng, vị trí, chú thích",
+  [("test_bom_qty_mismatch","FAIL","Số lượng dòng 1 khác cây"),("test_bom_row_count_mismatch","FAIL","Thiếu một dòng so với cây"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
+ ("COMBINED_ENTITY_COUNT","C1","MAJOR",["combined_total","entity_count"],"Số thực thể từng ô của bộ gộp bằng tờ riêng; không thực thể nằm ngoài ô",
+  [("test_combined_extra_entity","FAIL","Thừa một thực thể ở ô 1"),("test_combined_unassigned_entity","FAIL","Thực thể ngoài mọi ô"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
+ ("COMBINED_PDF_MATCH","C3","MAJOR",["combined_pdf","sheet_file"],"PDF bộ gộp đủ trang theo số tờ và từng trang trùng PDF tờ riêng",
+  [("test_combined_pdf_short","FAIL","Thiếu một trang"),("test_combined_pdf_mismatch_pages","FAIL","Trang 2 không trùng"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
+ ("COMBINED_DWG_ROUNDTRIP","C4","MAJOR",["dwg_roundtrip"],"DWG chuyển ngược ra DXF khớp số thực thể theo loại với bộ gộp",
+  [("test_dwg_roundtrip_differs","FAIL","Số thực thể theo loại lệch"),("test_dwg_unavailable_needs_evidence","FAIL","Thiếu bộ chuyển: cần bằng chứng"),("test_clean_with_dwg_roundtrip","PASS","Chuyển ngược khớp")]),
+ ("NO_TEMP_DIRS","C5","MINOR",["sheet_file"],"Không còn thư mục tạm của bộ chuyển DWG trong hồ sơ",
+  [("test_temp_dir_flagged","FAIL","Còn thư mục _oda_out"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
+ ("REFERENCE_DOC_MARKED","E2","MAJOR",["tree_sheet"],"Tài liệu tham khảo ghi rõ dấu hiệu tham khảo trong ô tên và không mang ký hiệu của bộ bản vẽ",
+  [("test_reference_unmarked","FAIL","Ô tên thiếu dấu hiệu tham khảo"),("test_reference_uses_tree_code_with_suffix","FAIL","Mang ký hiệu của bộ bản vẽ"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
 ]
 NO_ROW = ("Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục {0} "
           "(phán quyết của người điều phối, chờ CEO duyệt)")
+REQUIRES = {  # rule_id -> dotted DossierProfile path; the engine skips the clause when it is None
+    "COMBINED_ENTITY_COUNT": "combined", "COMBINED_PDF_MATCH": "combined", "COMBINED_DWG_ROUNDTRIP": "combined.dwg",
+}
 PROV = {  # rules without a lessons-file row of their own: rule_id -> (source_quote, source_verified)
     "TREE_READABLE": ("JSON cây sản phẩm phải đọc được và đúng sơ đồ.", NO_ROW.format("A1/A2")),
     "FRAME_PRESENT": ("Mỗi tờ phải có khung in nhận ra được khổ giấy.", NO_ROW.format("A1/A2")),
@@ -70,7 +91,7 @@ def base(cid, scope, code, sev, rule_id, req, tcs):
     return {"clause_id": cid, "issuing_authority": "Workshop X", "standard_code": "WX-HSTK",
       "edition": "2026.1", "effective_date": "2026-12-02", "scope": scope,
       "check_kind": "MACHINE" if rule_id else "HUMAN", "rule_id": rule_id, "severity": sev,
-      "required_fact_kinds": req, "params": {}, "source_quote": quote,
+      "required_fact_kinds": req, "params": {"requires_profile": REQUIRES[rule_id]} if rule_id in REQUIRES else {}, "source_quote": quote,
       "source_verified": verified, "applies_to_marks": ["T","A","B"],
       "test_cases": [{"name": n, "expected": e, "description": d} for n,e,d in tcs],
       "approval_status": "PENDING", "approved_by": None}

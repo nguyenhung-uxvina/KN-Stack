@@ -12,6 +12,21 @@ from hstk.extract.pdf import extract_pdf_pages
 from hstk.extract.tree import extract_tree
 
 
+def _extract_reference(profile, root: Path) -> list[Fact]:
+    """Reference documents: DXFs directly under each reference dir; never sheets (sheet=None, reference=True)."""
+    facts: list[Fact] = []
+    for d in profile.reference_dirs:
+        folder = root / d
+        if not folder.is_dir():
+            continue
+        for p in sorted(x for x in folder.iterdir() if x.is_file() and x.suffix.lower() == ".dxf"):
+            for f in extract_sheet(profile, p, None):
+                f.locator.sheet = None
+                f.value["reference"] = True
+                facts.append(f)
+    return facts
+
+
 def extract_all(profile) -> list[Fact]:
     root = Path(profile.root)
     facts = extract_inventory(profile)
@@ -23,6 +38,7 @@ def extract_all(profile) -> list[Fact]:
             facts.extend(extract_sheet(profile, root / sf.dxf, n))
             if n in bom_sheets:
                 facts.extend(extract_bom(profile, root / sf.dxf, n))
+    facts.extend(_extract_reference(profile, root))
     facts.extend(extract_pdf_pages(profile))
     facts.extend(extract_combined(profile))
     return sorted(facts, key=lambda f: f.fact_id)

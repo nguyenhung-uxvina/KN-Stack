@@ -18,6 +18,17 @@ FRAME_WORDS = {
 }
 
 
+def sheet_facts(ctx: RuleContext, kind: str) -> list[Fact]:
+    """Facts of a kind from the drawing sheets only (reference documents excluded)."""
+    return [f for f in ctx.facts(kind) if not f.value.get("reference")]
+
+
+def where(f: Fact) -> str:
+    """Place of a fact: «Tờ n» for a sheet, the file for a reference document."""
+    n = f.locator.sheet
+    return f"Tờ {n}" if n is not None else f"Tài liệu tham khảo {f.locator.document}"
+
+
 def _by_sheet(facts: list[Fact]) -> dict[int, Fact]:
     return {f.locator.sheet: f for f in facts if f.locator.sheet is not None}
 
@@ -28,7 +39,7 @@ def _norm(s: str, drop_dash: bool = False) -> str:
 
 
 def _clean_frames(ctx: RuleContext) -> dict[int, Fact]:
-    return {n: f for n, f in _by_sheet(ctx.facts("frame")).items() if f.quality == "CLEAN"}
+    return {n: f for n, f in _by_sheet(sheet_facts(ctx, "frame")).items() if f.quality == "CLEAN"}
 
 
 @rule("FILESET_COMPLETE", V)
@@ -52,7 +63,7 @@ def fileset_complete(ctx: RuleContext, clause: Clause):
 
 @rule("FRAME_PRESENT", V)
 def frame_present(ctx: RuleContext, clause: Clause):
-    for f in ctx.facts("frame"):
+    for f in sheet_facts(ctx, "frame"):
         if f.quality != "CLEAN":
             why = FRAME_WORDS.get(f.quality, f.quality)
             yield Violation(f"Tờ {f.locator.sheet}: khung in có vấn đề ({why}).", [f])
@@ -85,7 +96,7 @@ def _tb_diffs(tb: Fact, frame: Fact, t: Fact) -> list[str]:
 def title_block_match_tree(ctx: RuleContext, clause: Clause):
     tree = _by_sheet(ctx.facts("tree_sheet"))
     frames = _clean_frames(ctx)
-    blocks = _by_sheet(ctx.facts("title_block"))
+    blocks = _by_sheet(sheet_facts(ctx, "title_block"))
     for sf in ctx.facts("sheet_file"):
         if sf.value["dxf"] and sf.locator.sheet not in tree:
             yield Violation(f"Tờ {sf.locator.sheet} không có trong cây sản phẩm.", [sf])
@@ -103,13 +114,13 @@ def code_ref_in_tree(ctx: RuleContext, clause: Clause):
         code = f.value["code"]
         base = re.sub(r"-\d+$", "", code)
         if code not in known and not (base != code and base in known):
-            yield Violation(f"Tờ {f.locator.sheet}: ký hiệu {code} không có trong cây sản phẩm.", [f])
+            yield Violation(f"{where(f)}: ký hiệu {code} không có trong cây sản phẩm.", [f])
 
 
 @rule("SHEET_REF_IN_RANGE", V)
 def sheet_ref_in_range(ctx: RuleContext, clause: Clause):
     last = max((f.locator.sheet for f in ctx.facts("sheet_file")), default=0)
-    for f in ctx.facts("sheet_ref"):
+    for f in sheet_facts(ctx, "sheet_ref"):
         n = f.value["sheet"]
         if n < 1 or n > last:
             yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «tờ {n}» ngoài phạm vi 1–{last}.", [f])
@@ -121,7 +132,7 @@ def absent_doc_ref(ctx: RuleContext, clause: Clause):
         for pat in filter(None, ctx.profile.absent_document_patterns):
             if re.search(pat, f.value["text"], re.IGNORECASE):
                 yield Violation(
-                    f"Tờ {f.locator.sheet}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
+                    f"{where(f)}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
                     f"(chữ: «{f.value['text']}»).", [f])
 
 
@@ -131,7 +142,7 @@ def retired_term_absent(ctx: RuleContext, clause: Clause):
         text = f.value["text"].casefold()
         for term in filter(None, ctx.profile.retired_terms):
             if term.casefold() in text:
-                yield Violation(f"Tờ {f.locator.sheet}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
+                yield Violation(f"{where(f)}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
 
 
 def _near(h: float, values: list[float]) -> bool:
@@ -144,12 +155,12 @@ def text_height_standard(ctx: RuleContext, clause: Clause):
     table_sheets = {n for n, t in _by_sheet(ctx.facts("tree_sheet")).items()
                     if t.value["doc_type"] in ("BK", "DK")}
     allowed = ", ".join(f"{x:g}" for x in th.allowed)
-    for f in ctx.facts("text"):
+    for f in sheet_facts(ctx, "text"):
         h = f.value["height_mm"]
         if (not f.value["in_title_block"] and f.locator.sheet not in table_sheets
                 and 2.0 < h <= 4.6 and not _near(h, th.allowed)):
             yield Violation(f"Tờ {f.locator.sheet}: chữ cỡ {h:g} mm không thuộc cỡ chuẩn {allowed} mm.", [f])
-    for f in ctx.facts("title_block"):
+    for f in sheet_facts(ctx, "title_block"):
         v = f.value
         if v["name"] and abs(v["name_height_mm"] - th.title_block_name) > HEIGHT_TOL:
             yield Violation(f"Tờ {f.locator.sheet}: tên trong ô tên cỡ {v['name_height_mm']:g} mm, "
@@ -159,7 +170,7 @@ def text_height_standard(ctx: RuleContext, clause: Clause):
 @rule("LINE_STYLE_STANDARD", V)
 def line_style_standard(ctx: RuleContext, clause: Clause):
     want = {s.layer: s for s in ctx.profile.line_styles}
-    for f in ctx.facts("line_style"):
+    for f in sheet_facts(ctx, "line_style"):
         s = want.get(f.value["layer"])
         if s is None:
             continue
@@ -175,7 +186,7 @@ def line_style_standard(ctx: RuleContext, clause: Clause):
 @rule("PDF_SIZE_MATCH_FRAME", V)
 def pdf_size_match_frame(ctx: RuleContext, clause: Clause):
     frames = _clean_frames(ctx)
-    for f in ctx.facts("pdf_page"):
+    for f in sheet_facts(ctx, "pdf_page"):
         n = f.locator.sheet
         if f.quality != "CLEAN":
             yield Violation(f"Tờ {n}: không đọc được tệp PDF.", [f])

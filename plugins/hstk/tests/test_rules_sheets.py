@@ -25,7 +25,7 @@ def _dxf(profile, name):
 def test_clean_dossier_no_findings(tmp_path):
     res = audit_fake(tmp_path)
     assert res.findings == []
-    assert res.clauses_run == 11
+    assert res.clauses_run == 16
 
 
 @pytest.mark.parametrize("defect,sheet,clause", [
@@ -62,7 +62,7 @@ def test_no_tree_gives_needs_evidence(tmp_path):
     tr = [f for f in res.findings if f.clause_id == "NOI_BO_WX:TREE_READABLE"]
     assert len(tr) == 1 and tr[0].result == Result.FAIL
     assert "NOI_BO_WX:RETIRED_TERM_ABSENT" not in by_clause  # ran, no violation
-    assert len(res.findings) == 4
+    assert len(res.findings) == 6  # BOM_ROW_MATCH_TREE and REFERENCE_DOC_MARKED also lack the tree
 
 
 def test_ambiguous_paper_flagged(tmp_path):
@@ -90,6 +90,7 @@ def test_duplicate_sheet_flagged(tmp_path):
 
 
 def _add_note(profile, text):
+    profile.combined = None  # the sheet changes after the combined set was built; keep group C out of these tests
     path = _dxf(profile, "01_cum_1.dxf")
     doc = ezdxf.readfile(str(path))
     doc.modelspace().add_mtext(text, dxfattribs={"char_height": 50, "insert": (400, 3600)})

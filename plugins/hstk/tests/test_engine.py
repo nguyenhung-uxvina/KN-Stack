@@ -209,3 +209,73 @@ def test_duplicate_rule_id_rejected():
 
     with pytest.raises(ValueError, match="r.dup"):
         rule("r.dup", "2")(a)
+
+
+# ---- NeedEvidence and requires_profile --------------------------------------
+
+def _with_params(clause, **params):
+    clause.params = params
+    return clause
+
+
+def test_need_evidence_isolated_and_counted():
+    @rule("r.need", "1")
+    def need(ctx, clause):
+        raise engine.NeedEvidence("thiếu bộ chuyển")
+
+    @rule("r.ok", "1")
+    def ok(ctx, clause):
+        yield Violation("vi phạm")
+
+    pack = _pack(_clause("C1", "r.need"), _clause("C2", "r.ok"))
+    res = run_audit(_profile(), [], [pack])
+    assert res.clauses_run == 2
+    need_f = [f for f in res.findings if f.clause_id == "C1"]
+    assert len(need_f) == 1
+    assert need_f[0].result == Result.INDETERMINATE and need_f[0].state == SafeState.NEEDS_EVIDENCE
+    assert need_f[0].severity == Severity.MAJOR and "thiếu bộ chuyển" in need_f[0].message
+    assert [f.result for f in res.findings if f.clause_id == "C2"] == [Result.FAIL]
+
+
+def _comb(dwg=None):
+    from hstk.profile import CombinedSet
+    return CombinedSet(dxf="a.dxf", pdf="a.pdf", dwg=dwg, cell_dx=1, cell_dy=1, columns=1)
+
+
+def test_requires_profile_one_level():
+    called = []
+
+    @rule("r.test", "1")
+    def r(ctx, clause):
+        called.append(1)
+        return [Violation("x")]
+
+    clause = _with_params(_clause(requires=["never_present"]), requires_profile="combined")
+    res = run_audit(_profile(), [], [_pack(clause)])  # combined is None
+    assert called == [] and res.findings == [] and res.clauses_run == 0 and res.unruled == []
+    p = _profile()
+    p.combined = _comb()
+    res = run_audit(p, [], [_pack(clause)])  # applicable: now reaches the fact check
+    assert [f.state for f in res.findings] == [SafeState.NEEDS_EVIDENCE]
+
+
+def test_requires_profile_two_level():
+    @rule("r.test", "1")
+    def r(ctx, clause):
+        return [Violation("x")]
+
+    clause = _with_params(_clause(), requires_profile="combined.dwg")
+    p = _profile()
+    assert run_audit(p, [], [_pack(clause)]).clauses_run == 0
+    p.combined = _comb(dwg=None)
+    res = run_audit(p, [], [_pack(clause)])
+    assert res.findings == [] and res.clauses_run == 0
+    p.combined = _comb(dwg="a.dwg")
+    res = run_audit(p, [], [_pack(clause)])
+    assert res.clauses_run == 1 and len(res.findings) == 1
+
+
+def test_requires_profile_skips_unruled_clause():
+    clause = _with_params(_clause(rule_id="r.missing"), requires_profile="combined")
+    res = run_audit(_profile(), [], [_pack(clause)])
+    assert res.findings == [] and res.unruled == []

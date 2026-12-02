@@ -144,5 +144,5 @@ def test_duplicate_sheet_numbers_surface(tmp_path):
     assert dups[0].value == {"sheet": 2, "files": ["ban_ve/dxf/02_copy.dxf", "ban_ve/dxf/02_cum_2.dxf"]}
     inv = {f.value["sheet"]: f.value for f in extract_inventory(p) if f.kind == "sheet_file"}
     assert inv[2]["dxf"] == "ban_ve/dxf/02_copy.dxf"
-    sheets = {f.locator.sheet for f in extract_all(p) if f.kind == "frame"}
+    sheets = {f.locator.sheet for f in extract_all(p) if f.kind == "frame" and not f.value.get("reference")}
     assert sheets == {1, 2, 3}

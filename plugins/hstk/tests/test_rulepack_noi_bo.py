@@ -13,7 +13,7 @@ def test_pack_valid():
     text = PACK.read_text(encoding="utf-8")
     pack = RulePack.model_validate_json(text)
     machine = [c for c in pack.clauses if c.check_kind == CheckKind.MACHINE]
-    assert len(machine) == 11
+    assert len(machine) == 17
     for c in machine:
         assert c.rule_id in REGISTRY
         assert c.clause_id == f"NOI_BO_WX:{c.rule_id}"
