@@ -59,6 +59,7 @@ class DossierProfile(BaseModel):
     sheet_number_regex: str = r"^(\d+)_"
     frame_block_prefix: str
     paper_sizes: dict[str, tuple[float, float]] = {"A3": (420, 297), "A4": (210, 297)}
+    units_per_mm: float | None = None  # drawing units per mm of paper; None = derive from the frame
     title_block_region: dict[str, float]
     code_regex: str
     sheet_ref_regex: str = r"\btờ\s+(\d+)\b"

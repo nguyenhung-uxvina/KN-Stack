@@ -37,8 +37,20 @@ def _fact(kind: str, doc: str, sheet: int, key: str, value: dict[str, Any], *,
     )
 
 
+def _token(profile, name: str) -> str | None:
+    """Paper key found as a whole token at the end of the block name, else None."""
+    for key in profile.paper_sizes:
+        if re.search(rf"(?:^|[\s_\-])({re.escape(key)})$", name, re.IGNORECASE):
+            return key
+    return None
+
+
+def _close(a: float, b: float) -> bool:
+    return abs(a - b) <= 0.01 * b
+
+
 def _find_frame(profile, msp):
-    """Return (extmin, extmax, paper, units_per_mm) of the first frame INSERT, or None."""
+    """Return ((extmin, extmax, paper, upm), None) or (None, (quality, value)); (None, None) if no frame block."""
     for ins in msp.query("INSERT"):
         name = ins.dxf.name
         if not name.startswith(profile.frame_block_prefix):
@@ -46,26 +58,36 @@ def _find_frame(profile, msp):
         box = bbox.extents([ins])
         if not box.has_data:
             continue
-        w = box.extmax.x - box.extmin.x
-        h = box.extmax.y - box.extmin.y
+        w = float(box.extmax.x - box.extmin.x)
+        h = float(box.extmax.y - box.extmin.y)
+        info = {"block": name, "width": w, "height": h}
         if w <= 0 or h <= 0:
-            continue
+            return None, ("UNRECOGNIZED_FRAME", info)
         long_, short = max(w, h), min(w, h)
-        candidates = []
-        for paper, (pw, ph) in profile.paper_sizes.items():
-            scale = long_ / max(pw, ph)
-            if abs(short / min(pw, ph) - scale) <= 0.02 * scale:
-                candidates.append((paper, scale))
-        if not candidates:
-            continue
-        suffix = name[len(profile.frame_block_prefix):].strip().upper()
-        named = [c for c in candidates if suffix.endswith(c[0].upper())]
-        if named:
-            paper, scale = named[0]
-        else:  # no paper token in the block name: pick the scale closest to a whole number
-            paper, scale = min(candidates, key=lambda c: abs(c[1] - round(c[1])))
-        return box.extmin, box.extmax, paper, float(scale)
-    return None
+        upm = profile.units_per_mm
+
+        def fits(key: str) -> bool:
+            pw, ph = profile.paper_sizes[key]
+            return _close(long_, max(pw, ph) * upm) and _close(short, min(pw, ph) * upm)
+
+        token = _token(profile, name)
+        if upm:
+            if token:
+                paper = token if fits(token) else None
+            else:
+                matches = [k for k in profile.paper_sizes if fits(k)]
+                paper = matches[0] if len(matches) == 1 else None
+            if paper is None:
+                return None, ("AMBIGUOUS_PAPER", info)
+            return (box.extmin, box.extmax, paper, float(upm)), None
+        if not token:
+            return None, ("AMBIGUOUS_PAPER", info)
+        pw, ph = profile.paper_sizes[token]
+        sx, sy = long_ / max(pw, ph), short / min(pw, ph)
+        if not _close(sx, sy):
+            return None, ("UNRECOGNIZED_FRAME", info)
+        return (box.extmin, box.extmax, token, float(sx)), None
+    return None, None
 
 
 def _text_of(e) -> tuple[str, float, Any]:
@@ -101,7 +123,9 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
     except Exception as e:  # unreadable file: report, never raise
         return [_fact("frame", doc_id, sheet, "frame", {"error": str(e)}, quality="UNREADABLE")]
     msp = doc.modelspace()
-    frame = _find_frame(profile, msp)
+    frame, problem = _find_frame(profile, msp)
+    if problem is not None:
+        return [_fact("frame", doc_id, sheet, "frame", problem[1], quality=problem[0])]
     if frame is None:
         return [_fact("frame", doc_id, sheet, "frame", {}, quality="MISSING_FRAME")]
     extmin, extmax, paper, upm = frame

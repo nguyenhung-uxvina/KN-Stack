@@ -155,7 +155,7 @@ def make_fake_dossier(root: Path, n_sheets: int = 3, **defects) -> DossierProfil
         product_name="Sản phẩm giả 99", mark="T", regulation="TT05_2026", classified_ok=True,
         hstk_version="0.1.0", active_packs=["NOI_BO_WX.json"], root=str(root.resolve()),
         sheet_dxf_glob="ban_ve/dxf/*.dxf", sheet_pdf_glob="ban_ve/pdf/*.pdf",
-        frame_block_prefix="KhungIn", title_block_region={"y_max": 0.21, "x_min_landscape": 0.5},
+        frame_block_prefix="KhungIn", units_per_mm=float(UPM), title_block_region={"y_max": 0.21, "x_min_landscape": 0.5},
         code_regex=r"99\.XX-\d\d\.\d\d\.\d\d", tree_json="ban_ve/tree.json", combined=comb,
         line_styles=[LineStyle(layer="HIDDEN", linetype="DASHED", dash_mm=3.0)],
         retired_terms=["GIA CU"], absent_document_patterns=[r"đặc tả phần mềm"],

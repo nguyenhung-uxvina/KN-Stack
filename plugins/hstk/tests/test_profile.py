@@ -95,3 +95,10 @@ def test_draft_glob_tie_is_deterministic_and_skips_temp_dirs(tmp_path):
             (tmp_path / folder / f"0{i}.dxf").write_bytes(b"")
     (tmp_path / "_oda_in" / "03.dxf").write_bytes(b"")
     assert draft_profile(tmp_path).sheet_dxf_glob == "a_dir/*.dxf"
+
+
+def test_units_per_mm_default_and_roundtrip(tmp_path):
+    assert _profile(tmp_path).units_per_mm is None
+    p = _profile(tmp_path, units_per_mm=20.0)
+    save_profile(p)
+    assert load_profile(tmp_path).units_per_mm == 20.0

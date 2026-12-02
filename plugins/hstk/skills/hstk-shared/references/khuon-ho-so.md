@@ -17,6 +17,7 @@ Mỗi hồ sơ có một bản khai khuôn. Mọi giá trị riêng của hồ s
 | sheet_number_regex | Lấy số tờ từ tên tệp | ^(\d+)_ | Trợ lý |
 | frame_block_prefix | Tên khối khung in bắt đầu bằng | KHUNG_IN | Công cụ dò, CEO duyệt |
 | paper_sizes | Khổ giấy (rộng, cao) mm | A3: [420, 297] | Trợ lý |
+| units_per_mm | Số đơn vị bản vẽ trên 1 mm giấy (null = suy ra từ khung; khai khi tên khối không ghi khổ giấy) | 20 | Trợ lý |
 | title_block_region | Vùng ô tên theo tỉ lệ khung | y_max 0.21, x_min_landscape 0.5 | Trợ lý |
 | code_regex | Mẫu ký hiệu sản phẩm | 99\.XX-00\.\d\d | CEO |
 | sheet_ref_regex | Mẫu dẫn chiếu tờ trong chữ | \btờ\s+(\d+)\b | Trợ lý |
