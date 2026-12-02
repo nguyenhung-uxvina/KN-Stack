@@ -122,3 +122,145 @@ def test_line_style_wrong_dash_flagged(tmp_path):
     res = audit_fake(tmp_path, mutate=mutate)
     assert {f.clause_id for f in res.findings} == {"NOI_BO_WX:LINE_STYLE_STANDARD"}
     assert sorted(f.locators[0].sheet for f in res.findings) == [1, 2, 3]  # every sheet draws HIDDEN
+
+
+# ---- branch coverage -------------------------------------------------------
+
+def _edit_tree(fn):
+    def mutate(profile):
+        p = Path(profile.root) / "ban_ve" / "tree.json"
+        data = json.loads(p.read_text(encoding="utf-8"))
+        fn(data["don_vi_co_bang_ke"][0]["ban_ve_lap"]["cac_to"])
+        p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return mutate
+
+
+def _msgs(res, clause, sheet=None):
+    return [f.message for f in res.findings if f.clause_id == f"NOI_BO_WX:{clause}"
+            and (sheet is None or f.locators[0].sheet == sheet)]
+
+
+def _one(res, clause, sheet=None):
+    m = _msgs(res, clause, sheet)
+    assert len(m) == 1, [f.message for f in res.findings]
+    return m[0]
+
+
+def _set(key, value):
+    def fn(cac_to):
+        cac_to[1][key] = value
+    return _edit_tree(fn)
+
+
+def test_title_block_code_differs(tmp_path):
+    m = _one(audit_fake(tmp_path, mutate=_set("ma", "99.XX-00.00.77")), "TITLE_BLOCK_MATCH_TREE", 2)
+    assert "ký hiệu" in m and "99.XX-00.00.77" in m
+
+
+def test_title_block_sheet_no_differs(tmp_path):
+    m = _one(audit_fake(tmp_path, mutate=_set("to", 5)), "TITLE_BLOCK_MATCH_TREE", 2)
+    assert "tờ: bản vẽ 2, cây 5" in m
+
+
+def test_title_block_sheet_total_differs(tmp_path):
+    m = _one(audit_fake(tmp_path, mutate=_set("tong_so_to", 9)), "TITLE_BLOCK_MATCH_TREE", 2)
+    assert "số tờ: bản vẽ 3, cây 9" in m
+
+
+def test_title_block_paper_differs(tmp_path):
+    m = _one(audit_fake(tmp_path, mutate=_set("kho_giay", "A3")), "TITLE_BLOCK_MATCH_TREE", 2)
+    assert "khổ: bản vẽ A4, cây A3" in m
+
+
+def test_sheet_absent_from_tree(tmp_path):
+    res = audit_fake(tmp_path, mutate=_edit_tree(lambda cac_to: cac_to.pop(1)))
+    assert "Tờ 2 không có trong cây" in _one(res, "TITLE_BLOCK_MATCH_TREE", 2)
+
+
+def test_title_block_tree_code_none_does_not_raise():
+    from hstk.contracts import Fact, Locator
+    from hstk.rules.sheets import _tb_diffs
+
+    def fact(kind, value):
+        return Fact(fact_id=f"{kind}:x:1", kind=kind, locator=Locator(document="x", sheet=1),
+                    value=value, extractor="t")
+
+    tb = fact("title_block", {"code_text": "99.XX-00.00.01", "name": "A", "sheet_no": 1, "sheet_total": 1})
+    fr = fact("frame", {"paper": "A4"})
+    tr = fact("tree_sheet", {"code": None, "name": "A", "sheet_no": 1, "sheet_total": 1, "paper": "A4"})
+    diffs = _tb_diffs(tb, fr, tr)
+    assert len(diffs) == 1 and diffs[0].startswith("ký hiệu")
+
+
+def _delete_sheet2(profile):
+    for sub, ext in (("dxf", "dxf"), ("pdf", "pdf")):
+        (Path(profile.root) / "ban_ve" / sub / f"02_cum_2.{ext}").unlink()
+
+
+def test_fileset_sheet_missing_both_files(tmp_path):
+    res = audit_fake(tmp_path, mutate=_delete_sheet2)
+    assert any("Tờ 2" in m and "thiếu cả tệp DXF và PDF" in m for m in _msgs(res, "FILESET_COMPLETE"))
+
+
+def test_fileset_gap_in_numbering(tmp_path):
+    res = audit_fake(tmp_path, mutate=_delete_sheet2)
+    assert any("không liền từ 1" in m and "tờ 2" in m for m in _msgs(res, "FILESET_COMPLETE"))
+
+
+def test_sheet_ref_below_one(tmp_path):
+    m = _one(audit_fake(tmp_path, mutate=lambda p: _add_note(p, "xem tờ 0")), "SHEET_REF_IN_RANGE", 1)
+    assert "tờ 0" in m
+
+
+def _layer_lines(profile, fn):
+    path = _dxf(profile, "01_cum_1.dxf")
+    doc = ezdxf.readfile(str(path))
+    for e in doc.modelspace().query("LINE"):
+        fn(e)
+    doc.saveas(str(path))
+
+
+def test_line_style_wrong_linetype(tmp_path):
+    def mutate(profile):
+        profile.line_styles[0].linetype = "CENTER"
+
+    msgs = _msgs(audit_fake(tmp_path, mutate=mutate), "LINE_STYLE_STANDARD", 1)
+    assert len(msgs) == 1 and "CENTER" in msgs[0] and "DASHED" in msgs[0]
+
+
+def test_line_style_missing_dash(tmp_path):
+    def mutate(profile):
+        profile.line_styles[0].linetype = "CONTINUOUS"  # sheet 1 matches the type but has no dashes
+        _layer_lines(profile, lambda e: setattr(e.dxf, "linetype", "CONTINUOUS"))
+
+    msgs = _msgs(audit_fake(tmp_path, mutate=mutate), "LINE_STYLE_STANDARD", 1)
+    assert len(msgs) == 1 and "đoạn không có mm" in msgs[0]
+
+
+def test_title_block_name_height(tmp_path):
+    def mutate(profile):
+        path = _dxf(profile, "01_cum_1.dxf")
+        doc = ezdxf.readfile(str(path))
+        for e in doc.modelspace().query("MTEXT"):
+            if e.plain_text() == "CUM GIA 1":
+                e.dxf.char_height = 60  # 3.0 mm
+        doc.saveas(str(path))
+
+    m = _one(audit_fake(tmp_path, mutate=mutate), "TEXT_HEIGHT_STANDARD", 1)
+    assert "ô tên" in m and "3 mm" in m
+
+
+def test_pdf_unreadable(tmp_path):
+    def mutate(profile):
+        (Path(profile.root) / "ban_ve" / "pdf" / "02_cum_2.pdf").write_bytes(b"not a pdf")
+
+    m = _one(audit_fake(tmp_path, mutate=mutate), "PDF_SIZE_MATCH_FRAME", 2)
+    assert "không đọc được tệp PDF" in m
+
+
+def test_empty_profile_strings_ignored(tmp_path):
+    def mutate(profile):
+        profile.retired_terms = ["", "GIA CU"]
+        profile.absent_document_patterns = [""]
+
+    assert audit_fake(tmp_path, mutate=mutate).findings == []

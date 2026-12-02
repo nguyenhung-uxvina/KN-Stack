@@ -9,8 +9,10 @@ from hstk.contracts import ApprovalStatus
 from hstk.engine import AuditResult, run_audit
 from hstk.extract import extract_all
 from hstk.profile import DossierProfile
-from hstk.rulepack import default_pack_dir, load_active, load_packs
+from hstk.rulepack import load_active, load_packs
 from fake_dossier import make_fake_dossier
+
+REPO_PACKS = Path(__file__).resolve().parents[1] / "rulepacks"  # never HSTK_PACK_DIR
 
 
 def audit_fake(tmp_path: Path, approve_all: bool = True,
@@ -19,7 +21,7 @@ def audit_fake(tmp_path: Path, approve_all: bool = True,
     if mutate:
         mutate(profile)
     facts = extract_all(profile)
-    pack_dir = default_pack_dir()
+    pack_dir = REPO_PACKS
     packs = load_packs(pack_dir, load_active(pack_dir))
     if approve_all:  # in memory only; the repo file stays PENDING
         for p in packs:

@@ -60,8 +60,8 @@
         "frame"
       ],
       "params": {},
-      "source_quote": "Ký hiệu, tên, Tờ / Số tờ, khổ giấy khớp JSON",
-      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A2",
+      "source_quote": "Mỗi tờ phải có khung in nhận ra được khổ giấy.",
+      "source_verified": "Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục A1/A2 (phán quyết của người điều phối, chờ CEO duyệt)",
       "applies_to_marks": [
         "T",
         "A",
@@ -99,8 +99,8 @@
       "severity": "MAJOR",
       "required_fact_kinds": [],
       "params": {},
-      "source_quote": "Số DXF = số PDF = số tờ trong JSON; tiền tố liền số",
-      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A1",
+      "source_quote": "JSON cây sản phẩm phải đọc được và đúng sơ đồ.",
+      "source_verified": "Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục A1/A2 (phán quyết của người điều phối, chờ CEO duyệt)",
       "applies_to_marks": [
         "T",
         "A",

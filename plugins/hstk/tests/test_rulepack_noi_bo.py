@@ -24,3 +24,14 @@ def test_pack_valid():
     for code in ("A9", "B2", "B3", "C2", "D1", "D7", "E1", "E3", "F1", "F4"):
         assert f"NOI_BO_WX:HUMAN_{code}" in ids
     json.loads(text)
+
+
+def test_pack_generator_reproduces_file(tmp_path):
+    import sys
+    sys.path.insert(0, str(PACK.parents[1] / "tools"))
+    import build_noi_bo_pack
+
+    out = tmp_path / "out.json"
+    build_noi_bo_pack.main(out)
+    assert out.read_text(encoding="utf-8").rstrip("\n") == PACK.read_text(encoding="utf-8").rstrip("\n")
+    assert not re.search(r"\d\d\.BM-", Path(build_noi_bo_pack.__file__).read_text(encoding="utf-8"))

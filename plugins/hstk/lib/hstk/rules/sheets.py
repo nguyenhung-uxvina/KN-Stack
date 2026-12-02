@@ -67,9 +67,9 @@ def tree_readable(ctx: RuleContext, clause: Clause):
 def _tb_diffs(tb: Fact, frame: Fact, t: Fact) -> list[str]:
     v, tv = tb.value, t.value
     diffs = []
-    first = re.split(r"[/;]", tv["code"])[0]
-    if _norm(first) not in _norm(v.get("code_text") or ""):
-        diffs.append(f"ký hiệu: bản vẽ «{v.get('code_text') or 'không có'}», cây «{tv['code']}»")
+    first = re.split(r"[/;]", tv["code"] or "")[0]
+    if not first or _norm(first) not in _norm(v.get("code_text") or ""):
+        diffs.append(f"ký hiệu: bản vẽ «{v.get('code_text') or 'không có'}», cây «{tv['code'] or 'không có'}»")
     a, b = _norm(v["name"], True), _norm(tv["name"], True)
     if not a or not (a == b or a in b or b in a):
         diffs.append(f"tên: bản vẽ «{v['name']}», cây «{tv['name']}»")
@@ -118,7 +118,7 @@ def sheet_ref_in_range(ctx: RuleContext, clause: Clause):
 @rule("ABSENT_DOC_REF", V)
 def absent_doc_ref(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
-        for pat in ctx.profile.absent_document_patterns:
+        for pat in filter(None, ctx.profile.absent_document_patterns):
             if re.search(pat, f.value["text"], re.IGNORECASE):
                 yield Violation(
                     f"Tờ {f.locator.sheet}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
@@ -129,7 +129,7 @@ def absent_doc_ref(ctx: RuleContext, clause: Clause):
 def retired_term_absent(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
         text = f.value["text"].casefold()
-        for term in ctx.profile.retired_terms:
+        for term in filter(None, ctx.profile.retired_terms):
             if term.casefold() in text:
                 yield Violation(f"Tờ {f.locator.sheet}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
 
