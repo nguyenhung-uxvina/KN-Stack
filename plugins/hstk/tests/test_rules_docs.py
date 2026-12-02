@@ -158,11 +158,18 @@ def test_retired_term_in_textbox_and_footer(tmp_path):
     assert any("Nhãn" in f.message for f in found) and any("Chân trang" in f.message for f in found)
 
 
-def test_retired_term_message_cuts_at_sixty_characters(tmp_path):
+def test_retired_term_message_snippet_is_sixty_characters_centred_on_the_match(tmp_path):
     long_text = "Đoạn dài " + "x" * 80 + " GIA CU"
     res = audit_fake(tmp_path, with_docs=True, mutate=_add_para(BODY_TH, long_text))
     f = _only(res, "DOC_RETIRED_TERM_ABSENT", BODY_TH)
-    assert ("Đoạn dài " + "x" * 51 + "…") in f.message and "x" * 52 not in f.message
+    snippet = f.message.split("«", 1)[1].split("»", 1)[0]  # the first quoted part is the snippet
+    assert snippet.startswith("…") and "GIA CU" in snippet and len(snippet.strip("…")) == 60
+    assert "Đoạn dài" not in snippet  # the start of the paragraph is cut: the window follows the match
+    assert ", thân, đoạn " in f.message
+    # a match near the start keeps the paragraph start and cuts the far side
+    res = audit_fake(tmp_path / "b", with_docs=True, mutate=_add_para(BODY_TH, "GIA CU " + "x" * 80))
+    g = _only(res, "DOC_RETIRED_TERM_ABSENT", BODY_TH)
+    assert "(«GIA CU " + "x" * 53 + "…»)" in g.message
 
 
 # ---- DOC_ABSENT_DOC_REF -----------------------------------------------------------
