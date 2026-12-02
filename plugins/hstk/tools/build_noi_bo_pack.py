@@ -43,6 +43,9 @@ TEXT_SCOPE = ("Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc địn
               "tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.")
 LINE_SCOPE = ("Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. "
               "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.")
+SHEET_REF_SCOPE = ("Dẫn chiếu «tờ n/m»: n không vượt m, và m khớp số tờ của bản vẽ được dẫn trong cây sản phẩm. "
+                   "Dẫn chiếu «tờ n» không kèm «/m»: n nằm trong 1 đến số tờ của bộ.")
+EDITION = "2026.2"
 # rule_id, row, severity, required kinds, scope, test cases
 M = [
  ("FILESET_COMPLETE","A1","MAJOR",["sheet_file","tree_sheet"],"Đủ tệp DXF và PDF cho mọi tờ trong cây; số tờ liền từ 1; không trùng số tờ",
@@ -55,8 +58,8 @@ M = [
   [("test_title_block_mismatch","FAIL","Tên tờ 2 khác cây"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("CODE_REF_IN_TREE","A3","MAJOR",["tree_code"],"Mọi ký hiệu dẫn chiếu có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
   [("test_code_ref_unknown_flagged","FAIL","Ký hiệu lạ"),("test_code_ref_variant_suffix_passes","PASS","Hậu tố biến thể có gốc trong cây")]),
- ("SHEET_REF_IN_RANGE","A4","MAJOR",["sheet_file"],"Dẫn chiếu «tờ n» nằm trong phạm vi 1 đến số tờ",
-  [("test_defect_gives_one_finding[bad_sheet_ref]","FAIL","Dẫn chiếu tờ 9"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("SHEET_REF_IN_RANGE","A4","MAJOR",["sheet_file"],SHEET_REF_SCOPE,
+  [("test_sheet_ref_n_of_m","FAIL","Tờ 3/2 vượt số tờ; tờ 2/5 lệch số tờ trong cây; tờ 2/3 đúng"),("test_sheet_ref_bare_keeps_global_check","FAIL","Dẫn chiếu «tờ 9» trên bộ 3 tờ"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("ABSENT_DOC_REF","A5","MAJOR",["text"],"Không dẫn chiếu tài liệu không có trong hồ sơ",
   [("test_defect_gives_one_finding[absent_doc_ref]","FAIL","Dẫn tài liệu vắng"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("RETIRED_TERM_ABSENT","A6","MAJOR",["text"],"Không còn tên gọi cũ trong danh sách tên cũ",
@@ -98,7 +101,7 @@ PROV = {  # rules whose quote/provenance differ from the lessons-file row: rule_
 def base(cid, scope, code, sev, rule_id, req, tcs):
     quote, verified = PROV.get(rule_id, (A[code], SRC + code))
     return {"clause_id": cid, "issuing_authority": "Workshop X", "standard_code": "WX-HSTK",
-      "edition": "2026.1", "effective_date": "2026-12-02", "scope": scope,
+      "edition": EDITION, "effective_date": "2026-12-02", "scope": scope,
       "check_kind": "MACHINE" if rule_id else "HUMAN", "rule_id": rule_id, "severity": sev,
       "required_fact_kinds": req, "params": {"requires_profile": REQUIRES[rule_id]} if rule_id in REQUIRES else {}, "source_quote": quote,
       "source_verified": verified, "applies_to_marks": ["T","A","B"],
@@ -110,10 +113,13 @@ def merge_approvals(pack: dict, approvals_path: Path) -> None:
     if not path.is_file():
         return  # no decisions recorded: every clause stays PENDING
     data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("pack_id") != pack["pack_id"] or data.get("edition") != pack["edition"]:
-        raise ValueError(f"Tệp duyệt {path.name} thuộc gói {data.get('pack_id')} ấn bản {data.get('edition')}, "
-                         f"không khớp gói {pack['pack_id']} ấn bản {pack['edition']}; "
-                         "ấn bản mới không được thừa hưởng quyết định duyệt của ấn bản cũ")
+    if data.get("pack_id") != pack["pack_id"]:
+        raise ValueError(f"Tệp duyệt {path.name} thuộc gói {data.get('pack_id')}, không phải gói {pack['pack_id']}")
+    if data.get("edition") != pack["edition"]:
+        # a new edition never inherits the decisions of an older one: everything waits for a fresh approval
+        print(f"Cảnh báo: tệp duyệt {path.name} thuộc ấn bản {data.get('edition')}, gói là ấn bản {pack['edition']}; "
+              "mọi điều khoản về PENDING và chờ CEO duyệt lại.", file=sys.stderr)
+        return
     by_id = {c["clause_id"]: c for c in pack["clauses"]}
     for d in data.get("decisions", []):
         clause = by_id.get(d["clause_id"])
@@ -130,7 +136,7 @@ def build(approvals_path: Path = DEFAULT_APPROVALS) -> dict:
     for code in ["A9","B2","B3","C2","D1","D2","D3","D4","D5","D6","D7","E1","E3","F1","F2","F3","F4"]:
         sev = "MINOR" if code in ("A9","C2") else "MAJOR"
         clauses.append(base(f"NOI_BO_WX:HUMAN_{code}", f"{code}: {A[code]}", code, sev, None, [], []))
-    pack = {"pack_id":"NOI_BO_WX","pack_title":"Gói luật nội bộ Workshop X cho hồ sơ bản vẽ","edition":"2026.1","owner":"Workshop X","clauses":clauses}
+    pack = {"pack_id":"NOI_BO_WX","pack_title":"Gói luật nội bộ Workshop X cho hồ sơ bản vẽ","edition":EDITION,"owner":"Workshop X","clauses":clauses}
     merge_approvals(pack, approvals_path)
     return pack
 

@@ -76,7 +76,7 @@ def _builder():
     return build_noi_bo_pack
 
 
-def _write_approvals(path, decisions, edition="2026.1"):
+def _write_approvals(path, decisions, edition="2026.2"):
     path.write_text(json.dumps({"pack_id": "NOI_BO_WX", "edition": edition, "decisions": decisions},
                                ensure_ascii=False), encoding="utf-8")
 
@@ -85,22 +85,19 @@ def _decision(cid, status="APPROVED"):
     return {"clause_id": cid, "status": status, "approved_by": "CEO", "decided_on": "2026-12-02", "note": "x"}
 
 
-def test_pack_status_equals_recorded_decisions():
+def test_repo_pack_is_2026_2_and_all_pending_because_approvals_are_2026_1():
     pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
-    decisions = {d["clause_id"]: d for d in json.loads(APPROVALS.read_text(encoding="utf-8"))["decisions"]}
-    for c in pack.clauses:
-        d = decisions.get(c.clause_id)
-        if d is None:
-            assert c.approval_status == ApprovalStatus.PENDING and c.approved_by is None
-        else:
-            assert c.approval_status.value == d["status"]
-            assert c.approved_by == f"{d['approved_by']}, {d['decided_on']}"
+    approvals = json.loads(APPROVALS.read_text(encoding="utf-8"))
+    assert (pack.edition, approvals["edition"]) == ("2026.2", "2026.1")
+    assert len(pack.clauses) == 34
+    assert all(c.approval_status == ApprovalStatus.PENDING and c.approved_by is None for c in pack.clauses)
 
 
-def test_ceo_approved_whole_pack_on_2026_12_02():
+def test_ceo_approved_whole_pack_2026_1_on_2026_12_02():
+    # the historical record of the 2026.1 approval; the 2026.2 pack waits for a new decision
     data = json.loads(APPROVALS.read_text(encoding="utf-8"))
     pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
-    assert (data["pack_id"], data["edition"]) == (pack.pack_id, pack.edition)
+    assert (data["pack_id"], data["edition"]) == (pack.pack_id, "2026.1")
     ids = [d["clause_id"] for d in data["decisions"]]
     assert ids == sorted(ids) and set(ids) == {c.clause_id for c in pack.clauses} and len(ids) == 34
     for d in data["decisions"]:
@@ -120,10 +117,31 @@ def test_generator_unknown_clause_fails(tmp_path):
         _builder().build(f)
 
 
-def test_generator_edition_mismatch_fails(tmp_path):
+def test_stale_approvals_make_pack_pending(tmp_path, capsys):
     f = tmp_path / "a.json"
-    _write_approvals(f, [_decision("NOI_BO_WX:FRAME_PRESENT")], edition="2027.1")
-    with pytest.raises(ValueError, match="2027.1"):
+    _write_approvals(f, [_decision("NOI_BO_WX:FRAME_PRESENT"), _decision("NOI_BO_WX:HUMAN_A9")], edition="2026.1")
+    pack = _builder().build(f)
+    assert pack["edition"] == "2026.2" and len(pack["clauses"]) == 34
+    assert all(c["approval_status"] == "PENDING" and c["approved_by"] is None for c in pack["clauses"])
+    err = capsys.readouterr().err
+    assert "2026.1" in err and "2026.2" in err and "Cảnh báo" in err
+    # the same decisions under the pack's own edition are applied as before, without a warning
+    _write_approvals(f, [_decision("NOI_BO_WX:FRAME_PRESENT")], edition="2026.2")
+    by_id = {c["clause_id"]: c for c in _builder().build(f)["clauses"]}
+    assert by_id["NOI_BO_WX:FRAME_PRESENT"]["approval_status"] == "APPROVED"
+    assert capsys.readouterr().err == ""
+
+
+def test_stale_approvals_do_not_fail_on_unknown_clause(tmp_path, capsys):
+    f = tmp_path / "a.json"
+    _write_approvals(f, [_decision("NOI_BO_WX:DA_BI_BO")], edition="2026.1")
+    assert all(c["approval_status"] == "PENDING" for c in _builder().build(f)["clauses"])
+
+
+def test_generator_other_pack_approvals_fail(tmp_path):
+    f = tmp_path / "a.json"
+    f.write_text(json.dumps({"pack_id": "KHAC", "edition": "2026.2", "decisions": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="KHAC"):
         _builder().build(f)
 
 
@@ -145,3 +163,10 @@ def test_load_packs_ignores_approvals_folder(tmp_path):
     assert (tmp_path / "p" / "approvals" / "NOI_BO_WX.json").is_file()
     packs = load_packs(tmp_path / "p", ["NOI_BO_WX.json"])
     assert [p.pack_id for p in packs] == ["NOI_BO_WX"]
+
+
+def test_sheet_ref_clause_scope_describes_n_of_m():
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    c = {x.clause_id: x for x in pack.clauses}["NOI_BO_WX:SHEET_REF_IN_RANGE"]
+    assert "«tờ n/m»" in c.scope and "khớp số tờ của bản vẽ" in c.scope and "không kèm «/m»" in c.scope
+    assert c.required_fact_kinds == ["sheet_file"]

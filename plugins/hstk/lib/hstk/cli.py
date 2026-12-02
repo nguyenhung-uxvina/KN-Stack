@@ -1,4 +1,4 @@
-"""Command line: python -m hstk init|audit|waive."""
+"""Command line: python -m hstk init|audit|waive|check."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from hstk.humancheck import CHECK_FILE, load_checks, record_check
 from hstk.profile import (PROFILE_DIR, PROFILE_FILE, DossierProfile, draft_profile,
                           load_profile, profile_problems, save_profile)
 from hstk.report import counts, status_lines, validate_run_id, write_run
@@ -45,6 +46,14 @@ def _read_waivers(root: Path):
     except (ValueError, OSError) as exc:
         raise CliError(f"Tệp quyết định {root / WAIVER_FILE} không đọc được hoặc không hợp lệ "
                        f"(giu_nguyen.json): {_oneline(exc)}") from None
+
+
+def _read_checks(root: Path):
+    try:
+        return load_checks(root)
+    except (ValueError, OSError) as exc:
+        raise CliError(f"Tệp kết quả kiểm có người {root / CHECK_FILE} (kiem_nguoi.json) không đọc được "
+                       f"hoặc không hợp lệ: {_oneline(exc)}") from None
 
 
 def _read_packs(profile: DossierProfile):
@@ -90,11 +99,12 @@ def run(root: Path, run_id: str):
 
     packs = _read_packs(profile)
     waivers = _read_waivers(root)
+    checks = _read_checks(root)
     facts = extract_all(profile)
     result = run_audit(profile, facts, packs)
     result.findings = apply_waivers(result.findings, waivers)
-    paths = write_run(profile, facts, result, run_id, packs, waivers)
-    return profile, result, packs, paths
+    paths = write_run(profile, facts, result, run_id, packs, waivers, checks)
+    return profile, result, packs, paths, checks
 
 
 def _root(arg: str) -> Path | None:
@@ -130,13 +140,13 @@ def _cmd_audit(args) -> int:
         return 2
     run_id = args.run_id if args.run_id is not None else datetime.now().strftime("%Y%m%d-%H%M")
     try:
-        profile, result, packs, paths = run(root, run_id)
+        profile, result, packs, paths, checks = run(root, run_id)
     except ProfileError as exc:
         print("Bản khai khuôn chưa đạt, không chạy rà soát:")
         for line in exc.problems:
             print(f"- {line}")
         return 2
-    for line in status_lines(counts(result, packs, profile.mark), result.clauses_run):
+    for line in status_lines(counts(result, packs, profile.mark, checks), result.clauses_run):
         print(line)
     print(f"Báo cáo: {paths['report']}")
     return 0
@@ -183,6 +193,25 @@ def _cmd_waive(args) -> int:
     return 0
 
 
+_RESULTS = {"dat": "DAT", "khong-dat": "KHONG_DAT"}
+
+
+def _cmd_check(args) -> int:
+    root = _root(args.root)
+    if root is None:
+        return 2
+    profile = _read_tied_profile(root)
+    packs = _read_packs(profile)
+    try:
+        c = record_check(root, args.clause_id, _RESULTS[args.result], args.by, args.note, packs)
+    except ValueError as exc:
+        raise CliError(_oneline(exc)) from None
+    except OSError as exc:
+        raise CliError(f"Không ghi được tệp {root / CHECK_FILE} (kiem_nguoi.json): {_oneline(exc)}") from None
+    print(f"Đã ghi kết quả kiểm có người cho {c.clause_id}: {c.result} ({c.checked_by}, {c.checked_on}).")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -204,6 +233,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("finding_id")
     p.add_argument("--reason", required=True)
     p.set_defaults(func=_cmd_waive)
+    p = sub.add_parser("check", help="ghi kết quả một mục kiểm có người")
+    p.add_argument("root")
+    p.add_argument("clause_id")
+    p.add_argument("--result", required=True, choices=sorted(_RESULTS))
+    p.add_argument("--by", required=True)
+    p.add_argument("--note", required=True)
+    p.set_defaults(func=_cmd_check)
     args = parser.parse_args(argv)
     try:
         return args.func(args)

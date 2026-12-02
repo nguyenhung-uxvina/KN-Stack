@@ -105,7 +105,7 @@ class DossierProfile(BaseModel):
     units_per_mm: float | None = None  # drawing units per mm of paper; None = derive from the frame
     title_block_region: dict[str, float]
     code_regex: str
-    sheet_ref_regex: str = r"\btờ\s+(\d+)\b"
+    sheet_ref_regex: str = r"\btờ\s+(\d+)(?:\s*/\s*(\d+))?"
     tree_json: str | None = None
     tree_schema: Literal["wx_v1"] = "wx_v1"
     bom_table_y_range: tuple[float, float] | None = None  # relative y of the table area on the BOM sheet
@@ -127,6 +127,8 @@ class DossierProfile(BaseModel):
         rx = _compile(info.field_name, v)
         if rx.groups < 1:
             raise ValueError(f"{info.field_name}: mẫu phải có ít nhất một nhóm bắt trong ngoặc tròn")
+        if info.field_name == "sheet_ref_regex" and rx.groups > 2:
+            raise ValueError("sheet_ref_regex: mẫu có nhiều nhất hai nhóm bắt (số tờ, và tuỳ chọn số tờ của bản vẽ)")
         return v
 
     @field_validator("code_regex")
@@ -248,8 +250,20 @@ def _best_glob(root: Path, suffix: str) -> str:
     return pattern if rel == "." else f"{rel}/{pattern}"
 
 
+def _paper_token(name: str, keys) -> str | None:
+    """Paper key found as a whole token at the end of the block name (same rule as dxf_sheet), else None."""
+    for key in keys:
+        if re.search(rf"(?:^|[\s_\-])({re.escape(key)})$", name, re.IGNORECASE):
+            return key
+    return None
+
+
 def _detect_frame_block(root: Path, dxf_glob: str) -> str:
-    """Block name containing 'khung' with the most INSERTs ('' if none found)."""
+    """Prefix of the print-frame blocks ('' if none found).
+
+    Among blocks named with 'khung' that have an INSERT, those ending in a paper size token win
+    (the common name before the token, without trailing spaces); otherwise the block with most INSERTs.
+    """
     if not dxf_glob:
         return ""
     import ezdxf
@@ -263,7 +277,22 @@ def _detect_frame_block(root: Path, dxf_glob: str) -> str:
                     counts[ins.dxf.name] += 1
         except Exception:  # unreadable DXF: leave the field empty
             continue
-    return min(counts, key=lambda n: (-counts[n], n)) if counts else ""
+    if not counts:
+        return ""
+    keys = DossierProfile.model_fields["paper_sizes"].default
+    stems = []
+    for name in sorted(counts):
+        token = _paper_token(name, keys)
+        if token:
+            stems.append(name[: len(name) - len(token)])
+    if stems:
+        first, last = min(stems), max(stems)  # the common prefix of all equals that of the extremes
+        k = 0
+        while k < min(len(first), len(last)) and first[k] == last[k]:
+            k += 1
+        if first[:k].rstrip():
+            return first[:k].rstrip()
+    return min(counts, key=lambda n: (-counts[n], n))
 
 
 def _detect_tree_json(root: Path) -> str | None:

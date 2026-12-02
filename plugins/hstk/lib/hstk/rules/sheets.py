@@ -110,13 +110,36 @@ def code_ref_in_tree(ctx: RuleContext, clause: Clause):
             yield Violation(f"{where(f)}: ký hiệu {code} không có trong cây sản phẩm.", [f])
 
 
-@rule("SHEET_REF_IN_RANGE", V)
+def _sheet_ref_totals(tree: list[Fact], code: str) -> list[int]:
+    """sheet_total of every tree sheet whose code (first part) starts with the given code."""
+    want = _norm(code)
+    out = []
+    for t in tree:
+        first = _norm(re.split(r"[/;]", t.value["code"] or "")[0])
+        if want and first.startswith(want):
+            out.append(t.value["sheet_total"])
+    return out
+
+
+@rule("SHEET_REF_IN_RANGE", "0.2.0")
 def sheet_ref_in_range(ctx: RuleContext, clause: Clause):
     last = max((f.locator.sheet for f in ctx.facts("sheet_file")), default=0)
+    tree = ctx.facts("tree_sheet")
     for f in sheet_facts(ctx, "sheet_ref"):
-        n = f.value["sheet"]
-        if n < 1 or n > last:
-            yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «tờ {n}» ngoài phạm vi 1–{last}.", [f])
+        n, m, code = f.value["sheet"], f.value.get("of"), f.value.get("code")
+        if m is None:
+            if n < 1 or n > last:
+                yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «tờ {n}» ngoài phạm vi 1–{last}.", [f])
+            continue
+        if n < 1 or n > m:
+            yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «tờ {n}/{m}»: tờ {n} vượt số tờ {m}.", [f])
+            continue
+        if code:
+            totals = [k for k in _sheet_ref_totals(tree, code) if k > 1 or k == m]
+            if totals and m not in totals:
+                known = ", ".join(str(k) for k in sorted(set(totals)))
+                yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «{code} (tờ {n}/{m})» ghi {m} tờ, "
+                                f"cây ghi {known} tờ.", [f])
 
 
 @rule("ABSENT_DOC_REF", V)

@@ -44,6 +44,9 @@ def _fact(kind: str, doc: str, sheet: int, key: str, value: dict[str, Any], *,
     )
 
 
+SHEET_REF_CODE_GAP = 40  # max characters between the end of a code and the «tờ n/m» that follows it
+
+
 def _token(profile, name: str) -> str | None:
     """Paper key found as a whole token at the end of the block name, else None."""
     for key in profile.paper_sizes:
@@ -162,9 +165,13 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
         for k, m in enumerate(code_re.finditer(plain)):
             facts.append(_fact("code_ref", doc_id, sheet, h if k == 0 else f"{h}#{k}",
                                {"code": m.group(0)}, handle=h))
+        code_spans = [(c.start(), c.end(), c.group(0)) for c in code_re.finditer(plain)] if profile.code_regex else []
         for k, m in enumerate(ref_re.finditer(plain)):
+            near = [c for c in code_spans if c[1] <= m.start() and m.start() - c[1] <= SHEET_REF_CODE_GAP]
+            of = m.group(2) if len(m.groups()) >= 2 else None
             facts.append(_fact("sheet_ref", doc_id, sheet, h if k == 0 else f"{h}#{k}",
-                               {"sheet": int(m.group(1))}, handle=h))
+                               {"sheet": int(m.group(1)), "of": int(of) if of else None,
+                                "code": near[-1][2] if near else None}, handle=h))
 
     code, code_text = None, None
     for plain, _, _, _ in sorted(tb_texts, key=lambda t: (t[2].y, t[2].x)):

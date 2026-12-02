@@ -9,6 +9,7 @@ import hstk
 from hstk.contracts import (ApprovalStatus, CheckKind, Fact, Finding, Result, RulePack,
                             SafeState, Waiver)
 from hstk.engine import AuditResult
+from hstk.humancheck import HumanCheck
 from hstk.profile import PROFILE_DIR, DossierProfile
 
 _SEVERITY_ORDER = {"BLOCKER": 0, "MAJOR": 1, "MINOR": 2}
@@ -23,10 +24,20 @@ class Counts:
     need_evidence: int
     pending_machine: int = 0
     pending_human: int = 0
+    human_done: int = 0
+    human_failed: int = 0
 
 
-def counts(result: AuditResult, packs: list[RulePack], mark: str) -> Counts:
+def _checks_by_open_clause(result: AuditResult, checks: list[HumanCheck] | None) -> dict[str, HumanCheck]:
+    """Recorded checks whose clause is among the human items of this run (the others no longer apply)."""
+    ids = {h.clause_id for h in result.human_items}
+    return {c.clause_id: c for c in checks or [] if c.clause_id in ids}
+
+
+def counts(result: AuditResult, packs: list[RulePack], mark: str,
+           checks: list[HumanCheck] | None = None) -> Counts:
     fails = [f for f in result.findings if f.result == Result.FAIL]
+    done = _checks_by_open_clause(result, checks)
     unruled_ids = {c.clause_id for c in result.unruled}
     crashed = [f for f in result.findings
                if f.state == SafeState.NEEDS_RULE_REVIEW and f.clause_id not in unruled_ids]
@@ -38,7 +49,9 @@ def counts(result: AuditResult, packs: list[RulePack], mark: str) -> Counts:
     return Counts(
         machine_open=sum(1 for f in fails if not f.waived),
         machine_waived=sum(1 for f in fails if f.waived),
-        human_open=len(result.human_items),
+        human_open=len(result.human_items) - len(done),
+        human_done=sum(1 for c in done.values() if c.result == "DAT"),
+        human_failed=sum(1 for c in done.values() if c.result == "KHONG_DAT"),
         unruled=len(result.unruled) + len(crashed),
         need_evidence=sum(1 for f in result.findings if f.state == SafeState.NEEDS_EVIDENCE),
         pending_machine=pending(CheckKind.MACHINE),
@@ -50,6 +63,8 @@ def summary_lines(c: Counts) -> list[str]:
     return [
         f"Phát hiện của luật máy: {c.machine_open + c.machine_waived} (đã giữ nguyên: {c.machine_waived})"
         f" · Mục kiểm có người còn mở: {c.human_open}"
+        f" · đã kiểm đạt: {c.human_done}"
+        f" · đã kiểm không đạt: {c.human_failed}"
         f" · Điều khoản chưa có luật hoặc luật lỗi: {c.unruled}"
         f" · Thiếu dữ kiện: {c.need_evidence}"
         f" · Luật máy chưa duyệt: {c.pending_machine}"
@@ -112,8 +127,9 @@ def _table(findings: list[Finding]) -> list[str]:
 
 
 def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
-                    packs: list[RulePack], waivers: list[Waiver]) -> str:
-    c = counts(result, packs, profile.mark)
+                    packs: list[RulePack], waivers: list[Waiver],
+                    checks: list[HumanCheck] | None = None) -> str:
+    c = counts(result, packs, profile.mark, checks)
     ban = banner(c, result.clauses_run)
     out = [f"# Báo cáo rà soát hồ sơ — {run_id}", "", *([f"**{ban}**", ""] if ban else []),
            "| Mục | Giá trị |", "|---|---|",
@@ -138,11 +154,30 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
 
     other = [f for f in result.findings
              if f.state in (SafeState.NEEDS_EVIDENCE, SafeState.NEEDS_RULE_REVIEW)]
+    done = _checks_by_open_clause(result, checks)
+    by_clause = {h.clause_id: h for h in result.human_items}
+
+    def _checked(c: HumanCheck) -> str:
+        return (f"- {c.clause_id} — {by_clause[c.clause_id].scope} — kiểm bởi {c.checked_by}, "
+                f"ngày {c.checked_on}: {_cell(c.note)}")
+
+    failed = [c for _, c in sorted(done.items()) if c.result == "KHONG_DAT"]
+    passed = [c for _, c in sorted(done.items()) if c.result == "DAT"]
+    out += ["", "## Mục kiểm có người: không đạt", ""]
+    out += [_checked(c) for c in failed] or ["Không có."]
     out += ["", "## Thiếu dữ kiện hoặc cần xem lại luật", ""]
     out += _table(other) if other else ["Không có."]
 
     out += ["", "## Mục kiểm có người còn mở", ""]
-    out += [f"- {h.clause_id} — {h.scope}" for h in result.human_items] or ["Không có."]
+    out += [f"- {h.clause_id} — {h.scope}" for h in result.human_items if h.clause_id not in done] or ["Không có."]
+
+    out += ["", "## Mục kiểm có người đã kiểm: đạt", ""]
+    out += [_checked(c) for c in passed] or ["Không có."]
+
+    stale = [c for c in checks or [] if c.clause_id not in by_clause]
+    out += ["", "## Kết quả kiểm có người không còn áp dụng", "",
+            "Điều khoản không còn chạy (gói luật đổi hoặc chưa duyệt), kết quả không được tính:", ""]
+    out += [f"- {c.clause_id}: {c.result} — {c.checked_by}, {c.checked_on}: {_cell(c.note)}" for c in stale] or ["Không có."]
 
     out += ["", "## Phát hiện đã giữ nguyên", ""]
     by_id = {w.finding_id: w for w in waivers}
@@ -163,7 +198,8 @@ def _jsonl(rows: list[dict]) -> str:
 
 
 def write_run(profile: DossierProfile, facts: list[Fact], result: AuditResult, run_id: str,
-              packs: list[RulePack], waivers: list[Waiver]) -> dict[str, Path]:
+              packs: list[RulePack], waivers: list[Waiver],
+              checks: list[HumanCheck] | None = None) -> dict[str, Path]:
     validate_run_id(run_id)
     base = Path(profile.root) / PROFILE_DIR
     paths = {
@@ -178,6 +214,6 @@ def write_run(profile: DossierProfile, facts: list[Fact], result: AuditResult, r
         encoding="utf-8", newline="\n")
     paths["findings"].write_text(
         _jsonl([f.model_dump(mode="json") for f in result.findings]), encoding="utf-8", newline="\n")
-    paths["report"].write_text(render_markdown(profile, result, run_id, packs, waivers),
+    paths["report"].write_text(render_markdown(profile, result, run_id, packs, waivers, checks),
                                encoding="utf-8", newline="\n")
     return paths

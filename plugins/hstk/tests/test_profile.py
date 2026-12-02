@@ -78,14 +78,15 @@ def test_draft_detects_frame_block_by_most_inserts(tmp_path):
     d = tmp_path / "dxf"
     d.mkdir()
     doc = ezdxf.new()
-    for name in ("KHUNG_A3", "KHUNG_A4", "CHI_TIET"):
+    for name in ("KHUNG_VE", "KHUNG_KHAC", "CHI_TIET"):
         doc.blocks.new(name)
     msp = doc.modelspace()
-    for name, n in (("KHUNG_A3", 1), ("KHUNG_A4", 2), ("CHI_TIET", 5)):
+    for name, n in (("KHUNG_VE", 1), ("KHUNG_KHAC", 2), ("CHI_TIET", 5)):
         for _ in range(n):
             msp.add_blockref(name, (0, 0))
     doc.saveas(d / "01_a.dxf")
-    assert draft_profile(tmp_path).frame_block_prefix == "KHUNG_A4"
+    # no block name ends in a paper size: the old rule (most INSERTs among «khung» blocks) still applies
+    assert draft_profile(tmp_path).frame_block_prefix == "KHUNG_KHAC"
 
 
 def test_draft_glob_tie_is_deterministic_and_skips_temp_dirs(tmp_path):
