@@ -9,7 +9,7 @@ Mỗi hồ sơ có một bản khai khuôn. Mọi giá trị riêng của hồ s
 | mark | Dấu hồ sơ: T, A hoặc B | T | CEO |
 | regulation | Thông tư áp dụng: TT05_2026 hoặc TT81_2023 | TT05_2026 | CEO |
 | classified_ok | CEO xác nhận được phép chạy (cửa C0) | true | CEO |
-| hstk_version | Phiên bản hstk đã sinh bản khai | 0.1.0 | Công cụ |
+| hstk_version | Phiên bản hstk đã sinh bản khai | 0.2.0 | Công cụ |
 | active_packs | Gói luật đang bật | ["NOI_BO_WX.json"] | CEO |
 | root | Thư mục hồ sơ, đường dẫn tuyệt đối | D:/ho_so_gia | Công cụ |
 | sheet_dxf_glob | Mẫu tìm DXF từng tờ, tính từ root | ban_ve/dxf/*.dxf | Công cụ dò, CEO duyệt |

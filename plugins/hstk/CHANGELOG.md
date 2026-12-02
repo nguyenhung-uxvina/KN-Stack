@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.2.0 — Đợt 2 (đang làm)
+## 0.2.0 — Đợt 2
 
 - Gói NOI_BO_WX lên ấn bản 2026.2 (SHEET_REF_IN_RANGE đổi nội dung) và chờ CEO duyệt lại; tệp duyệt 2026.1 giữ làm bản ghi lịch sử nên mọi điều khoản đang PENDING. Bộ sinh gói gặp tệp duyệt của ấn bản cũ thì đặt mọi điều khoản về PENDING và in cảnh báo thay vì dừng.
 - SHEET_REF_IN_RANGE hiểu «tờ n/m»: n không vượt m, và m khớp số tờ của bản vẽ cùng ký hiệu trong cây; «tờ n» đơn lẻ giữ phép kiểm cũ. `init` đoán khối khung in theo hậu tố khổ giấy (A3, A4) thay vì theo số INSERT.
 - Lệnh `python -m hstk check` ghi kết quả mục kiểm có người (`_hstk/phat_hien/kiem_nguoi.json`); báo cáo chia mục còn mở, đã kiểm đạt, không đạt; tổng thêm số đã kiểm.
+- Lệnh `python -m hstk luat list|diff|verify-request|verify-import|approve` và skill `hstk-luat`: liệt kê điều khoản, so với ấn bản đã duyệt gần nhất (băm từng điều khoản, hoặc `revised_in` với tệp duyệt cũ chưa có băm), lập yêu cầu đối chiếu nguồn từ PDF gốc (ảnh 200 dpi), nhập kết quả MATCH/DIFF, ghi quyết định duyệt của CEO thành dữ liệu rồi sinh lại gói. Lệnh ghi hoàn tác nguyên trạng khi thất bại; ấn bản mới chép tệp duyệt cũ vào `approvals/_lich_su/` và không thừa hưởng quyết định cũ.
+- `content_sha256` của nguồn trích dẫn bao cả tham chiếu và trang của từng đoạn; quyết định duyệt mang `clause_sha256`, điều khoản sửa mà không tăng ấn bản thì về PENDING kèm cảnh báo. Điều khoản có `revised_in` (SHEET_REF_IN_RANGE, HUMAN_D1, HUMAN_D2, HUMAN_E1 của NOI_BO_WX 2026.2).
+- Phiên bản 0.2.0.
 
 ## 0.1.0 — Đợt 1
 

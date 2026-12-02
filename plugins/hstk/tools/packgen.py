@@ -23,9 +23,26 @@ def read_json(path: Path) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def content_sha256(source_ref: str, page: int, quote: str) -> str:
-    """Hash of everything a verifier checks against the original: reference, page and quote."""
-    return hashlib.sha256((source_ref + "\n" + str(page) + "\n" + quote).encode("utf-8")).hexdigest()
+def content_sha256(source_ref: str, page: int, quote: str, segments: list | None = None) -> str:
+    """Hash of everything a verifier checks against the original: reference, page, quote and the
+    reference and page of each segment, in order (an entry without segments hashes the first three only)."""
+    text = source_ref + "\n" + str(page) + "\n" + quote
+    for seg in segments or []:
+        text += "\n" + str(seg["ref"]) + "\n" + str(seg["page"])
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+CLAUSE_HASH_KEYS = (("kind", "check_kind"), ("rule_id", "rule_id"), ("params", "params"), ("severity", "severity"),
+                    ("marks", "applies_to_marks"), ("scope", "scope"), ("required_fact_kinds", "required_fact_kinds"),
+                    ("source_ref", "source_ref"), ("source_page", "source_page"), ("source_quote", "source_quote"))
+
+
+def clause_sha256(clause: dict) -> str:
+    """Hash of what a CEO approval covers: the generated clause's kind, rule, parameters, severity, marks, scope,
+    required fact kinds and source (not its approval state, test cases or verification label)."""
+    material = {name: clause.get(key) for name, key in CLAUSE_HASH_KEYS}
+    text = json.dumps(material, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _need(d: dict, keys: tuple, what: str) -> None:
@@ -53,8 +70,8 @@ def _entries_by_clause(sources: dict) -> dict:
             raise ValueError(f"Nguồn trích dẫn có hai mục cho điều khoản {cid}")
         if e["status"] not in STATUSES:
             raise ValueError(f"Trạng thái nguồn không hợp lệ cho {cid}: {e['status']}")
-        if e["content_sha256"] != content_sha256(e["source_ref"], e["page"], e["quote"]):
-            raise ValueError(f"Nội dung nguồn của {cid} (tham chiếu, trang, trích dẫn) không khớp content_sha256. "
+        if e["content_sha256"] != content_sha256(e["source_ref"], e["page"], e["quote"], e.get("segments")):
+            raise ValueError(f"Nội dung nguồn của {cid} (tham chiếu, trang, trích dẫn, đoạn) không khớp content_sha256. "
                              "Chỉ sửa khi đối chiếu lại bản gốc, rồi tính lại content_sha256 và đối chiếu lại.")
         by_id[cid] = e
     return by_id
@@ -93,7 +110,7 @@ def merge_sources(pack: dict, sources: dict) -> None:
                       "coi như chưa đối chiếu.", file=sys.stderr)
 
 
-def _source_state(entry: dict | None) -> str:
+def source_state(entry: dict | None) -> str:
     """'VERIFIED' when the entry counts as verified, otherwise a Vietnamese description of why not."""
     if entry is None:
         return "không có mục nguồn"
@@ -128,8 +145,12 @@ def merge_approvals(pack: dict, approvals: dict | None, sources: dict | None = N
             raise ValueError(f"Quyết định duyệt cho điều khoản không có trong gói: {d['clause_id']}")
         if d["status"] not in ("APPROVED", "REJECTED"):
             raise ValueError(f"Trạng thái duyệt không hợp lệ cho {d['clause_id']}: {d['status']}")
+        if d["status"] == "APPROVED" and d.get("clause_sha256") and d["clause_sha256"] != clause_sha256(clause):
+            print(f"Cảnh báo: điều khoản {d['clause_id']} đã đổi nội dung sau quyết định duyệt (băm không khớp) "
+                  "mà ấn bản không tăng; điều khoản về PENDING và chờ CEO duyệt lại.", file=sys.stderr)
+            continue
         if d["status"] == "APPROVED" and pack.get("requires_source_verification"):
-            state = _source_state(entries.get(d["clause_id"]))
+            state = source_state(entries.get(d["clause_id"]))
             if state != "VERIFIED":
                 raise ValueError(f"Không thể duyệt {d['clause_id']}: nguồn trích dẫn chưa được đối chiếu "
                                  f"({state}; cần VERIFIED, có người, ngày và verified_sha256 khớp nội dung).")

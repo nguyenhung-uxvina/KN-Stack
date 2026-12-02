@@ -87,6 +87,7 @@ class Clause(_Model):
     approved_by: str | None = None
     source_ref: str | None = None  # e.g. "Điều 17 khoản 3"
     source_page: int | None = None
+    revised_in: str | None = None  # edition in which the clause last changed (set only when it changed)
 
     @field_validator("applies_to_marks")
     @classmethod

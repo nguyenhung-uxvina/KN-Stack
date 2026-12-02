@@ -48,6 +48,7 @@ LINE_SCOPE = ("Trên các lớp khai trong bản khai khuôn: mọi nét đúng 
 SHEET_REF_SCOPE = ("Dẫn chiếu «tờ n/m»: n không vượt m, và m khớp số tờ của bản vẽ được dẫn trong cây sản phẩm. "
                    "Dẫn chiếu «tờ n» không kèm «/m»: n nằm trong 1 đến số tờ của bộ.")
 EDITION = "2026.2"
+REVISED_IN_2026_2 = {f"NOI_BO_WX:{r}" for r in ("SHEET_REF_IN_RANGE", "HUMAN_D1", "HUMAN_D2", "HUMAN_E1")}
 # rule_id, row, severity, required kinds, scope, test cases
 M = [
  ("FILESET_COMPLETE","A1","MAJOR",["sheet_file","tree_sheet"],"Đủ tệp DXF và PDF cho mọi tờ trong cây; số tờ liền từ 1; không trùng số tờ",
@@ -139,6 +140,9 @@ def build(approvals_path: Path = DEFAULT_APPROVALS) -> dict:
     for code in ["A9","B2","B3","C2","D1","D2","D3","D4","D5","D6","D7","E1","E3","F1","F2","F3","F4"]:
         sev = "MINOR" if code in ("A9","C2") else "MAJOR"
         clauses.append(base(f"NOI_BO_WX:HUMAN_{code}", f"{code}: {HUMAN_SCOPE.get(code, A[code])}", code, sev, None, [], []))
+    for c in clauses:
+        if c["clause_id"] in REVISED_IN_2026_2:
+            c["revised_in"] = EDITION
     pack = {"pack_id":"NOI_BO_WX","pack_title":"Gói luật nội bộ Workshop X cho hồ sơ bản vẽ","edition":EDITION,"owner":"Workshop X","clauses":clauses}
     approvals_path = Path(approvals_path)
     packgen.merge_approvals(pack, packgen.read_json(approvals_path), label=f"Tệp duyệt {approvals_path.name}")

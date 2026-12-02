@@ -3,6 +3,7 @@ import random
 
 import pytest
 
+import hstk
 from hstk import engine
 from hstk.contracts import (
     ApprovalStatus, CheckKind, Clause, Fact, Locator, Result, RulePack, SafeState, Severity,
@@ -90,7 +91,7 @@ def test_violation_becomes_fail_finding():
     assert f.rule_id == "r.test" and f.rule_version == "2.1"
     assert f.locators == [Locator(document="d.dxf", sheet=1, handle="H1")]
     assert f.fact_ids == ["k:d.dxf:1"]
-    assert f.created_by == "engine@0.1.0"
+    assert f.created_by == f"engine@{hstk.__version__}"
 
 
 def test_missing_facts_needs_evidence():

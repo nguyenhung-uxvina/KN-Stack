@@ -54,7 +54,10 @@ def _sources() -> dict:
 
 
 def _content_hash(e: dict) -> str:
-    return hashlib.sha256((e["source_ref"] + "\n" + str(e["page"]) + "\n" + e["quote"]).encode("utf-8")).hexdigest()
+    text = e["source_ref"] + chr(10) + str(e["page"]) + chr(10) + e["quote"]
+    for seg in e.get("segments") or []:  # each segment ref and page are part of what a verifier checks
+        text += chr(10) + seg["ref"] + chr(10) + str(seg["page"])
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _write_sources(tmp_path, mutate=None, name="sources.json") -> Path:

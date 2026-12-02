@@ -13,7 +13,7 @@ def _frontmatter(path: Path) -> dict[str, str]:
     return dict(line.split(":", 1) for line in block.splitlines() if ":" in line)
 
 
-@pytest.mark.parametrize("name", ["hstk-init", "hstk-audit"])
+@pytest.mark.parametrize("name", ["hstk-init", "hstk-audit", "hstk-luat"])
 def test_skill_frontmatter(name):
     fm = _frontmatter(SKILLS / name / "SKILL.md")
     assert fm["name"].strip() == name
@@ -24,7 +24,7 @@ def test_shared_reference_exists():
     assert (SKILLS / "hstk-shared" / "references" / "khuon-ho-so.md").is_file()
 
 
-@pytest.mark.parametrize("name", ["hstk-init", "hstk-audit"])
+@pytest.mark.parametrize("name", ["hstk-init", "hstk-audit", "hstk-luat"])
 def test_skill_points_to_package_and_reference(name):
     text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
     assert "PYTHONPATH" in text and "KNSTACK_DIR" in text and "plugins/hstk/lib" in text
@@ -55,3 +55,12 @@ def test_skill_text_final_review_wording():
     assert "ba con số" not in changelog
     assert "JSONL" in audit and "handle" in audit and "(tờ, tệp, handle)" not in audit
     assert "*.json" in init and "HSTK_PACK_DIR" in init
+
+
+def test_luat_skill_content():
+    text = (SKILLS / "hstk-luat" / "SKILL.md").read_text(encoding="utf-8")
+    for needle in ("luat list", "luat diff", "luat verify-request", "luat verify-import", "luat approve", "--note",
+                   "Antigravity", "khớp", "lệch", "bất đồng", "VERIFIED", "câu quy phạm", "ví dụ minh hoạ",
+                   "cách hiểu của người dựng luật", "nguyên văn"):
+        assert needle in text, needle
+    assert "Không bao giờ đánh dấu `VERIFIED` bằng tay" in text

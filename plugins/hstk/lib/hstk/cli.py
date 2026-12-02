@@ -221,6 +221,23 @@ def _cmd_check(args) -> int:
     return 0
 
 
+def _cmd_luat(args) -> int:
+    from hstk import luat
+
+    try:
+        if args.luat_command == "list":
+            return luat.cmd_list(args.pack)
+        if args.luat_command == "diff":
+            return luat.cmd_diff(args.pack)
+        if args.luat_command == "verify-request":
+            return luat.cmd_verify_request(args.pack, args.pdf, args.out)
+        if args.luat_command == "verify-import":
+            return luat.cmd_verify_import(args.pack, args.result, args.by)
+        return luat.cmd_approve(args.pack, args.all, args.clause, args.by, args.note, args.reject)
+    except luat.LuatError as exc:
+        raise CliError(str(exc)) from None
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -249,6 +266,28 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--by", required=True)
     p.add_argument("--note", required=True)
     p.set_defaults(func=_cmd_check)
+    p = sub.add_parser("luat", help="quản trị luật: liệt kê, so khác, đối chiếu nguồn, ghi quyết định duyệt")
+    lsub = p.add_subparsers(dest="luat_command", required=True)
+    q = lsub.add_parser("list", help="liệt kê điều khoản, trạng thái duyệt và nguồn")
+    q.add_argument("pack", nargs="?")
+    q = lsub.add_parser("diff", help="so với ấn bản đã duyệt gần nhất")
+    q.add_argument("pack")
+    q = lsub.add_parser("verify-request", help="lập yêu cầu đối chiếu nguồn: ảnh trang và tệp yêu cầu")
+    q.add_argument("pack")
+    q.add_argument("--pdf", required=True)
+    q.add_argument("--out", required=True)
+    q = lsub.add_parser("verify-import", help="nhập kết quả đối chiếu nguồn")
+    q.add_argument("pack")
+    q.add_argument("result")
+    q.add_argument("--by")
+    q = lsub.add_parser("approve", help="ghi quyết định duyệt của CEO")
+    q.add_argument("pack")
+    q.add_argument("--all", action="store_true")
+    q.add_argument("--clause", nargs="+", action="extend")
+    q.add_argument("--by")
+    q.add_argument("--note")
+    q.add_argument("--reject", action="store_true")
+    p.set_defaults(func=_cmd_luat)
     args = parser.parse_args(argv)
     try:
         return args.func(args)
