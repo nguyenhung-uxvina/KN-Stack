@@ -116,17 +116,48 @@ def rebuild_combined(profile: DossierProfile) -> None:
 
 _NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
        'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+       'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
        'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" '
        'xmlns:v="urn:schemas-microsoft-com:vml"')
+_BOX_EMU = (3600000, 360000)  # 100 mm x 10 mm
 
 
-def _textbox_run(text: str):
-    """A w:r holding one mc:AlternateContent: wps text box (Choice) and VML text box (Fallback)."""
+def _textbox_run(text: str, kind: str, box_id: int):
+    """A w:r holding one mc:AlternateContent shaped like Word's own output.
+
+    Choice: w:drawing > wp:anchor|wp:inline > a:graphic > a:graphicData > wps:wsp > wps:txbx > w:txbxContent.
+    Fallback: w:pict > v:shape > v:textbox > w:txbxContent.
+    """
+    cx, cy = _BOX_EMU
     inner = f"<w:txbxContent><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:txbxContent>"
+    graphic = (
+        "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+        "<wps:wsp><wps:cNvSpPr txBox=\"1\"/>"
+        f"<wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>"
+        "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr>"
+        f"<wps:txbx>{inner}</wps:txbx>"
+        "<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" "
+        "bIns=\"45720\" anchor=\"t\" anchorCtr=\"0\"><a:noAutofit/></wps:bodyPr></wps:wsp>"
+        "</a:graphicData></a:graphic>")
+    common = f"<wp:extent cx=\"{cx}\" cy=\"{cy}\"/>"
+    doc_pr = f"<wp:docPr id=\"{box_id}\" name=\"Text Box {box_id}\"/><wp:cNvGraphicFramePr/>"
+    if kind == "anchor":
+        holder = (
+            "<wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" "
+            "relativeHeight=\"251658240\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\">"
+            "<wp:simplePos x=\"0\" y=\"0\"/>"
+            "<wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH>"
+            "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+            f"{common}<wp:wrapNone/>{doc_pr}{graphic}</wp:anchor>")
+    else:
+        holder = f"<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">{common}{doc_pr}{graphic}</wp:inline>"
     return parse_xml(
         f"<w:r {_NS}><mc:AlternateContent>"
-        f"<mc:Choice Requires=\"wps\"><w:drawing><wps:wsp><wps:txbx>{inner}</wps:txbx></wps:wsp></w:drawing></mc:Choice>"
-        f"<mc:Fallback><w:pict><v:shape><v:textbox>{inner}</v:textbox></v:shape></w:pict></mc:Fallback>"
+        f"<mc:Choice Requires=\"wps\"><w:drawing>{holder}</w:drawing></mc:Choice>"
+        "<mc:Fallback><w:pict>"
+        "<v:shape type=\"#_x0000_t202\" style=\"width:283.5pt;height:28.35pt\" stroked=\"f\" filled=\"f\">"
+        f"<v:textbox>{inner}</v:textbox></v:shape></w:pict></mc:Fallback>"
         "</mc:AlternateContent></w:r>")
 
 
@@ -144,10 +175,10 @@ def _body_doc(title: str, symbol: str, extra: tuple[str, ...] = ()):
     return doc
 
 
-def _cover_doc(title: str, symbol: str):
+def _cover_doc(title: str, symbol: str, kind: str, box_id: int):
     doc = docx.Document()
     doc.add_paragraph().add_run(title)
-    doc.paragraphs[0]._p.append(_textbox_run(symbol))  # cover code lives in a text box
+    doc.paragraphs[0]._p.append(_textbox_run(symbol, kind, box_id))  # cover code lives in a text box
     doc.add_page_break()
     doc.add_paragraph("PHÊ DUYỆT")
     code, suffix = symbol.rsplit(" ", 1)  # approval page: code cut across three runs
@@ -164,9 +195,9 @@ def _build_docs(root: Path, with_pdf: bool) -> list[DocumentEntry]:
         ("TH", "body", "tai_lieu/tmkt.docx", _body_doc(
             "THUYẾT MINH VÀ HƯỚNG DẪN SỬ DỤNG", "99.XX-00 TH",
             ("Gồm 99.XX-00.00.01 (Cum gia 1) và 99.XX-00.00.02 (Cum gia 2).",))),
-        ("BV", "cover", "bia/bia_bv.docx", _cover_doc("BỘ BẢN VẼ", "99.XX-00 BV")),
-        ("ĐK", "cover", "bia/bia_dk.docx", _cover_doc("ĐẶC TÍNH KỸ THUẬT", "99.XX-00 ĐK")),
-        ("TH", "cover", "bia/bia_th.docx", _cover_doc("THUYẾT MINH VÀ HƯỚNG DẪN SỬ DỤNG", "99.XX-00 TH")),
+        ("BV", "cover", "bia/bia_bv.docx", _cover_doc("BỘ BẢN VẼ", "99.XX-00 BV", "anchor", 1)),
+        ("ĐK", "cover", "bia/bia_dk.docx", _cover_doc("ĐẶC TÍNH KỸ THUẬT", "99.XX-00 ĐK", "inline", 1)),
+        ("TH", "cover", "bia/bia_th.docx", _cover_doc("THUYẾT MINH VÀ HƯỚNG DẪN SỬ DỤNG", "99.XX-00 TH", "inline", 1)),
     ]
     entries = []
     for doc_type, role, rel, doc in specs:
@@ -186,6 +217,8 @@ def _build_docs(root: Path, with_pdf: bool) -> list[DocumentEntry]:
 
 def make_fake_dossier(root: Path, n_sheets: int = 3, with_docs: bool = False,
                       docs_with_pdf: bool = False, **defects) -> DossierProfile:
+    if docs_with_pdf and not with_docs:
+        raise ValueError("docs_with_pdf=True cần with_docs=True")
     unknown = set(defects) - DEFECT_KEYS
     if unknown:
         raise ValueError(f"unknown defect keys: {sorted(unknown)}")

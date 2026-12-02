@@ -1,5 +1,7 @@
 import json
 import unicodedata
+import xml.etree.ElementTree as ET
+import zipfile
 
 import docx
 import pymupdf as fitz
@@ -103,15 +105,79 @@ def test_fake_doc_content(tmp_path):
     assert "99.XX-00 ĐK" in text("tai_lieu/dkkt.docx")
     body = text("tai_lieu/tmkt.docx")
     assert "99.XX-00 TH" in body and "99.XX-00.00.01" in body and "Cum gia 1" in body
-    for rel, sym in (("bia/bia_bv.docx", "BV"), ("bia/bia_dk.docx", "ĐK"), ("bia/bia_th.docx", "TH")):
-        d = docx.Document(str(tmp_path / rel))
-        xml = d.element.xml
-        assert "mc:AlternateContent" in xml and "mc:Choice" in xml and "mc:Fallback" in xml
-        assert xml.count("w:txbxContent") >= 4  # open+close in Choice and in Fallback
-        assert f"99.XX-0 0 {sym}".replace(" ", "") not in text(rel)  # not split in plain text order only
-        # approval paragraph: one paragraph, code split across three runs
-        paras = [p for p in d.paragraphs if f"99.XX-00 {sym}" in p.text]
-        assert len(paras) == 1 and len(paras[0].runs) == 3
+
+
+
+_NS = {
+    "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+    "mc": "http://schemas.openxmlformats.org/markup-compatibility/2006",
+    "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+    "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    "wps": "http://schemas.microsoft.com/office/word/2010/wordprocessingShape",
+    "v": "urn:schemas-microsoft-com:vml",
+}
+_W = "{%s}" % _NS["w"]
+_COVERS = (("bia/bia_bv.docx", "BV", "anchor"), ("bia/bia_dk.docx", "ĐK", "inline"),
+           ("bia/bia_th.docx", "TH", None))
+
+
+def _document_xml(path):
+    with zipfile.ZipFile(path) as z:
+        return ET.fromstring(z.read("word/document.xml"))
+
+
+def _joined(el):
+    return "".join(t.text or "" for t in el.iter(_W + "t"))
+
+
+@pytest.mark.parametrize("rel, sym, kind", _COVERS)
+def test_cover_symbol_in_both_text_boxes_and_approval_paragraph(tmp_path, rel, sym, kind):
+    make_fake_dossier(tmp_path, with_docs=True)
+    code = f"99.XX-00 {sym}"
+    root = _document_xml(tmp_path / rel)
+    choice = [b for b in root.findall(".//mc:Choice//w:txbxContent", _NS) if code in _joined(b)]
+    fallback = [b for b in root.findall(".//mc:Fallback//w:txbxContent", _NS) if code in _joined(b)]
+    assert len(choice) == 1 and len(fallback) == 1
+    in_box = {id(p) for box in root.iter(_W + "txbxContent") for p in box.iter(_W + "p")}
+    outside = [para for para in root.iter(_W + "p") if id(para) not in in_box
+               and code in "".join(t.text or "" for r in para.findall(_W + "r") for t in r.findall(_W + "t"))]
+    assert len(outside) == 1 and len(outside[0].findall(_W + "r")) == 3
+    # python-docx does not see the text-box text: only the approval paragraph carries the code
+    doc = docx.Document(str(tmp_path / rel))
+    assert [p.text for p in doc.paragraphs].count(code) == 1
+
+
+@pytest.mark.parametrize("rel, sym, kind", _COVERS)
+def test_cover_text_box_has_real_word_nesting(tmp_path, rel, sym, kind):
+    make_fake_dossier(tmp_path, with_docs=True)
+    root = _document_xml(tmp_path / rel)
+    assert root.get("{%s}Ignorable" % _NS["mc"])
+    choice = root.find(".//mc:AlternateContent/mc:Choice", _NS)
+    assert choice.get("Requires") == "wps"
+    drawing = choice.find("w:drawing", _NS)
+    holder = drawing.find("wp:anchor", _NS) if kind == "anchor" else drawing.find("wp:inline", _NS)
+    if kind is None:
+        holder = drawing.find("wp:anchor", _NS)
+        if holder is None:
+            holder = drawing.find("wp:inline", _NS)
+    assert holder is not None
+    assert holder.find("wp:extent", _NS) is not None and holder.find("wp:docPr", _NS) is not None
+    assert holder.find("wp:cNvGraphicFramePr", _NS) is not None
+    if holder.tag.endswith("}anchor"):
+        for child in ("simplePos", "positionH", "positionV", "wrapNone"):
+            assert holder.find(f"wp:{child}", _NS) is not None, child
+    gdata = holder.find("a:graphic/a:graphicData", _NS)
+    assert gdata.get("uri") == _NS["wps"]
+    wsp = gdata.find("wps:wsp", _NS)
+    for child in ("cNvSpPr", "spPr", "txbx/w:txbxContent", "bodyPr"):
+        assert wsp.find(child.replace("txbx/", "wps:txbx/") if "/" in child else f"wps:{child}", _NS) is not None, child
+    fb = root.find(".//mc:AlternateContent/mc:Fallback", _NS)
+    assert fb.find("w:pict/v:shape/v:textbox/w:txbxContent", _NS) is not None
+
+
+def test_docs_with_pdf_requires_docs(tmp_path):
+    with pytest.raises(ValueError):
+        make_fake_dossier(tmp_path, docs_with_pdf=True)
 
 
 def test_docs_with_pdf(tmp_path):
