@@ -62,7 +62,7 @@ def test_draft_finds_globs(tmp_path):
 
 
 def test_draft_finds_tree_json(tmp_path):
-    (tmp_path / "cay.json").write_text(json.dumps({"tree": []}), encoding="utf-8")
+    (tmp_path / "cay.json").write_text(json.dumps({"danh_muc_bang_ke": [], "don_vi_co_bang_ke": [], "ban_ve_chi_tiet_rieng": []}), encoding="utf-8")
     assert draft_profile(tmp_path).tree_json == "cay.json"
 
 

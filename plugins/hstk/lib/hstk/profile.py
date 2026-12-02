@@ -12,7 +12,7 @@ import hstk
 
 PROFILE_DIR = "_hstk"
 PROFILE_FILE = "ho_so.json"
-_TREE_KEYS = {"tree", "cay", "nodes", "children"}
+_TREE_KEY = "don_vi_co_bang_ke"  # wx_v1 product tree marker
 
 
 class TextHeights(BaseModel):  # mm on paper
@@ -137,7 +137,7 @@ def _detect_tree_json(root: Path) -> str | None:
             data = json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             continue
-        if isinstance(data, dict) and _TREE_KEYS & set(data):
+        if isinstance(data, dict) and _TREE_KEY in data:
             return p.relative_to(root).as_posix()
     return None
 
