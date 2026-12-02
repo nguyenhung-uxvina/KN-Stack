@@ -1,9 +1,9 @@
 import hashlib
-from collections import Counter
 import importlib.util
 import json
 import shutil
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -252,3 +252,11 @@ def test_seed_run_folder_removal_error_is_not_ignored(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="locked"):
         sd.seed(src, tmp_path / "dst", [])
     assert not (tmp_path / "dst").exists()
+
+
+def test_interrupt_wins_even_when_cleanup_fails(tmp_path, monkeypatch):
+    make_fake_dossier(tmp_path / "src")
+    monkeypatch.setitem(sd.HANDLERS, "retired_term", lambda p, i: (_ for _ in ()).throw(KeyboardInterrupt()))
+    monkeypatch.setattr(sd.shutil, "rmtree", lambda *a, **k: (_ for _ in ()).throw(OSError("locked")))
+    with pytest.raises(KeyboardInterrupt):
+        sd.seed(tmp_path / "src", tmp_path / "dst", [CASES["retired_term"]])

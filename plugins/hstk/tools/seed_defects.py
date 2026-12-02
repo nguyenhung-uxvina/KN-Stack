@@ -260,16 +260,18 @@ def seed(src_root: Path, dst_root: Path, spec: list[dict]) -> list[dict]:
             json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return result
     except BaseException as exc:
+        leftover = None
         if dst.exists():
             try:
                 shutil.rmtree(dst)
             except OSError as rm_exc:
-                if not isinstance(exc, Exception):  # KeyboardInterrupt, SystemExit: never converted
-                    raise
-                raise ValueError(f"{exc} — và không xoá được thư mục đích {dst}: {rm_exc}") from exc
-            if dst.exists() and isinstance(exc, Exception):
-                raise ValueError(f"{exc} — và không xoá hết được thư mục đích {dst}") from exc
-        raise
+                leftover = str(rm_exc)
+            else:
+                if dst.exists():
+                    leftover = "còn sót tệp"
+        if leftover is not None and isinstance(exc, Exception):
+            raise ValueError(f"{exc} — và không xoá được thư mục đích {dst}: {leftover}") from exc
+        raise exc
 
 
 def main(argv: list[str] | None = None) -> int:
