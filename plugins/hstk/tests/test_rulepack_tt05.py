@@ -11,12 +11,14 @@ from pathlib import Path
 import pytest
 
 import hstk.rules  # noqa: F401
+from audit_helpers import shared_pristine_dir
 from hstk.contracts import ApprovalStatus, CheckKind, RulePack
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO_PACKS = ROOT / "rulepacks"
-PACK = REPO_PACKS / "TT05_2026.json"
-SOURCES = REPO_PACKS / "sources" / "TT05_2026.json"
+REPO_PACKS = ROOT / "rulepacks"  # the live packs, in whatever governance state: only state-independent checks
+PRISTINE = shared_pristine_dir()  # the same packs as first shipped (all PENDING / UNVERIFIED), see audit_helpers
+PACK = PRISTINE / "TT05_2026.json"
+SOURCES = PRISTINE / "sources" / "TT05_2026.json"
 sys.path.insert(0, str(ROOT / "tools"))
 
 import build_noi_bo_pack  # noqa: E402
@@ -124,7 +126,7 @@ def test_tt05_pack_reproduced_by_generator(tmp_path):
     out = tmp_path / "out.json"
     build_tt05_pack.main(out)
     assert bytes([13]) not in out.read_bytes()  # the generator writes LF
-    assert out.read_bytes() == _lf(PACK)
+    assert out.read_bytes() == _lf(REPO_PACKS / "TT05_2026.json")  # the live pack, in any state
 
 
 def test_pack_valid_and_header():
@@ -243,7 +245,7 @@ def test_source_refs_of_clauses():
 
 
 def test_no_real_product_or_internal_path_in_pack_files():
-    for p in (PACK, SOURCES, Path(build_tt05_pack.__file__), Path(packgen.__file__)):
+    for p in (REPO_PACKS / "TT05_2026.json", REPO_PACKS / "sources" / "TT05_2026.json", Path(build_tt05_pack.__file__), Path(packgen.__file__)):
         text = p.read_text(encoding="utf-8")
         assert not re.search(r"\d\d\.BM-", text), p.name
         assert "xCAD" not in text and "E:\\" not in text and "E:/" not in text, p.name
@@ -519,15 +521,15 @@ def test_unknown_clause_and_bad_status_fail(tmp_path):
         build_tt05_pack.build(_write_approvals(tmp_path, [_decision(CID, "MAYBE")]), SOURCES)
 
 
-def test_repo_has_no_tt05_approvals_yet():
-    assert not (REPO_PACKS / "approvals" / "TT05_2026.json").exists()
+def test_pristine_pack_dir_has_no_tt05_approvals():
+    assert not (PRISTINE / "approvals" / "TT05_2026.json").exists()
 
 
 # ---- loading fails closed at run time -----------------------------------------------------------
 
 def _pack_dir_with(tmp_path, mutate):
     dest = tmp_path / "packs"
-    shutil.copytree(REPO_PACKS, dest)
+    shutil.copytree(PRISTINE, dest)
     f = dest / "TT05_2026.json"
     data = json.loads(f.read_text(encoding="utf-8"))
     mutate(data)
@@ -578,7 +580,7 @@ def test_tt05_pack_is_not_active_by_default_and_folders_are_not_packs(tmp_path):
 
     assert [p.name for p in REPO_PACKS.glob("*.json")] == ["NOI_BO_WX.json", "TT05_2026.json"]
     assert (REPO_PACKS / "sources" / "TT05_2026.json").is_file() and (REPO_PACKS / "approvals").is_dir()
-    shutil.copytree(REPO_PACKS, tmp_path / "p")
+    shutil.copytree(PRISTINE, tmp_path / "p")
     assert [p.pack_id for p in load_packs(tmp_path / "p", ["NOI_BO_WX.json"])] == ["NOI_BO_WX"]
     assert [p.pack_id for p in load_packs(tmp_path / "p", ["TT05_2026.json"])] == ["TT05_2026"]
     from fake_dossier import make_fake_dossier

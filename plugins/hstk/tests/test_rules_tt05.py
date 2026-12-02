@@ -7,7 +7,7 @@ import docx
 import ezdxf
 import pytest
 
-from audit_helpers import REPO_PACKS, audit_fake
+from audit_helpers import audit_fake, shared_pristine_dir
 from fake_dossier import make_fake_dossier
 from hstk.contracts import ApprovalStatus
 from hstk.engine import run_audit
@@ -26,6 +26,7 @@ BOTH = ["NOI_BO_WX.json", "TT05_2026.json"]
 BODY_TH, BODY_DK = "tai_lieu/tmkt.docx", "tai_lieu/dkkt.docx"
 COVER_BV, COVER_DK = "bia/bia_bv.docx", "bia/bia_dk.docx"
 K1C = "TT05:D8_K1C_COMPONENTS"
+PRISTINE = shared_pristine_dir()  # the repo packs as first shipped (all PENDING / UNVERIFIED), whatever their live state
 VERIFIED: Path  # the session-wide verified and approved pack dir (read-only), set by the autouse fixture below
 
 
@@ -532,7 +533,7 @@ def _repo_run(tmp_path, mark="T", approve_internal=True):
     profile = make_fake_dossier(tmp_path, with_docs=True)
     profile.mark = mark
     profile.active_packs = BOTH
-    packs = load_packs(REPO_PACKS, BOTH)
+    packs = load_packs(PRISTINE, BOTH)
     if approve_internal:  # only the internal pack, in memory
         for c in packs[0].clauses:
             c.approval_status = ApprovalStatus.APPROVED
@@ -586,14 +587,14 @@ def test_banner_when_only_human_clauses_pending_source():
 
 def test_old_pack_only_reports_no_pending_source(tmp_path):
     res = audit_fake(tmp_path)
-    packs = load_packs(REPO_PACKS, ["NOI_BO_WX.json"])
+    packs = load_packs(PRISTINE, ["NOI_BO_WX.json"])
     c = counts(res, packs, "T")
     assert c.pending_source == 0
     assert all("chờ đối chiếu nguồn" not in line for line in status_lines(c, res.clauses_run))
 
 
 def test_pending_source_ignores_packs_without_the_flag(tmp_path):
-    packs = load_packs(REPO_PACKS, ["NOI_BO_WX.json"])
+    packs = load_packs(PRISTINE, ["NOI_BO_WX.json"])
     packs[0].clauses[0].source_verified = ""
     res = audit_fake(tmp_path)
     assert counts(res, packs, "T").pending_source == 0
@@ -610,7 +611,7 @@ def test_report_shows_basis_column_and_source_verified_ratio(tmp_path):
     assert [f for f in found if f.clause_id == "TT05:PL3_INDUSTRY_CODE"]
 
 
-def test_report_ratio_zero_for_repo_pack(tmp_path):
+def test_report_ratio_zero_for_pristine_pack(tmp_path):
     profile, packs, res = _repo_run(tmp_path)
     md = render_markdown(profile, res, "r", packs, [])
     assert "nguồn đã đối chiếu 0/12" in md
@@ -621,7 +622,7 @@ def test_report_ratio_zero_for_repo_pack(tmp_path):
 def test_internal_pack_findings_have_empty_basis_cell(tmp_path):
     res = audit_fake(tmp_path, retired_term=2)
     profile = load_profile(tmp_path)
-    packs = load_packs(REPO_PACKS, ["NOI_BO_WX.json"])
+    packs = load_packs(PRISTINE, ["NOI_BO_WX.json"])
     for p in packs:
         for c in p.clauses:
             c.approval_status = ApprovalStatus.APPROVED
@@ -642,7 +643,7 @@ def test_source_unverified_is_one_shared_predicate():
     from hstk import report, rulepack
 
     assert report.source_unverified is rulepack.source_unverified
-    clause = load_packs(REPO_PACKS, ["TT05_2026.json"])[0].clauses[0]
+    clause = load_packs(PRISTINE, ["TT05_2026.json"])[0].clauses[0]
     for label, expected in (("", True), ("  ", True), ("CHƯA ĐỐI CHIẾU", True), ("LỆCH BẢN GỐC, x", True),
                             ("Người kiểm, 2026-12-03", False)):
         clause.source_verified = label
@@ -682,7 +683,7 @@ def test_reference_dxf_is_not_a_product_drawing(tmp_path):
 
 
 def test_clause_scopes_label_the_readings_of_the_rule_author():
-    clauses = {c.clause_id.removeprefix("TT05:"): c.scope for c in load_packs(REPO_PACKS, ["TT05_2026.json"])[0].clauses}
+    clauses = {c.clause_id.removeprefix("TT05:"): c.scope for c in load_packs(PRISTINE, ["TT05_2026.json"])[0].clauses}
     label = "cách hiểu của người dựng luật, chờ CEO duyệt"
     k3 = clauses["D17_K3_DOC_SUFFIX"]
     for part in ("(a) trên tờ bìa", "(b) thân tài liệu", "(c) ký hiệu trong đầu trang, chân trang", "(d) ký hiệu khác",
@@ -705,6 +706,6 @@ def test_clause_scopes_label_the_readings_of_the_rule_author():
 
 
 def test_k5a_test_cases_include_digit_context_and_nfc():
-    k5a = next(c for c in load_packs(REPO_PACKS, ["TT05_2026.json"])[0].clauses if c.clause_id.endswith("D16_K5A_SYMBOL_CHARSET"))
+    k5a = next(c for c in load_packs(PRISTINE, ["TT05_2026.json"])[0].clauses if c.clause_id.endswith("D16_K5A_SYMBOL_CHARSET"))
     names = [tc["name"] for tc in k5a.test_cases]
     assert "test_symbol_digit_context_signs" in names and "test_symbol_problems_nfc" in names

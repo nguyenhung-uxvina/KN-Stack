@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
+from audit_helpers import pristine_pack_dir
 from hstk import luat
 from hstk.cli import main
 from hstk.rulepack import load_packs
@@ -30,8 +30,9 @@ FIRST = "TT05:PL3_INDUSTRY_CODE"
 
 @pytest.fixture
 def packs(tmp_path, monkeypatch) -> Path:
-    dest = tmp_path / "packs"
-    shutil.copytree(REPO_PACKS, dest)
+    """The pristine packs (every clause PENDING, every source UNVERIFIED, NOI_BO_WX approvals of edition 2026.1),
+    whatever governance the live repo packs have been through."""
+    dest = pristine_pack_dir(tmp_path / "packs")
     monkeypatch.setenv("HSTK_PACK_DIR", str(dest))
     return dest
 
@@ -586,9 +587,9 @@ def test_decision_with_stale_clause_hash_is_pending_with_warning(packs, capsys):
 
 
 def test_decision_without_clause_hash_fails_generation(packs):
-    pack = build_noi_bo_pack.build(REPO_PACKS / "approvals" / "NOI_BO_WX.json")  # historical file, other edition
+    pack = build_noi_bo_pack.build(packs / "approvals" / "NOI_BO_WX.json")  # historical file, other edition
     assert {c["approval_status"] for c in pack["clauses"]} == {"PENDING"}  # a stale file is not read per decision
-    old = json.loads((REPO_PACKS / "approvals" / "NOI_BO_WX.json").read_text(encoding="utf-8"))
+    old = json.loads((packs / "approvals" / "NOI_BO_WX.json").read_text(encoding="utf-8"))
     old["edition"] = "2026.2"  # same edition: every decision must now carry the clause hash
     tmp = packs / "approvals" / "x.json"
     tmp.write_text(json.dumps(old), encoding="utf-8")
@@ -598,17 +599,40 @@ def test_decision_without_clause_hash_fails_generation(packs):
 
 # ---- repo state and generators ---------------------------------------------------------------------
 
-def test_repo_packs_untouched_by_governance():
+def test_pristine_packs_are_the_shipped_state(packs):
+    """The helper's pristine copy: nothing approved, nothing verified, the 2026.1 NOI_BO_WX approvals, no TT05
+    approvals and no history, whatever state the live repo packs are in."""
     for name in (NOI_BO, TT05):
-        assert {c["approval_status"] for c in json.loads((REPO_PACKS / f"{name}.json").read_text(encoding="utf-8"))["clauses"]} == {"PENDING"}
-    assert {e["status"] for e in json.loads((REPO_PACKS / "sources" / "TT05_2026.json").read_text(encoding="utf-8"))["entries"]} == {"UNVERIFIED"}
-    old = json.loads((REPO_PACKS / "approvals" / "NOI_BO_WX.json").read_text(encoding="utf-8"))
+        assert {c["approval_status"] for c in pack_of(packs, name)["clauses"]} == {"PENDING"}
+    assert {c["approved_by"] for c in pack_of(packs)["clauses"]} == {None}
+    assert {e["status"] for e in sources_of(packs)["entries"]} == {"UNVERIFIED"}
+    assert all(e["verified_by"] is None and e["verified_on"] is None and e["verified_sha256"] is None
+               and e["note"] == "" for e in sources_of(packs)["entries"])
+    assert {c["source_verified"] for c in pack_of(packs)["clauses"]} == {packgen.NOT_VERIFIED}
+    old = json.loads((packs / "approvals" / "NOI_BO_WX.json").read_text(encoding="utf-8"))
     assert old["edition"] == "2026.1" and len(old["decisions"]) == 34
-    assert not (REPO_PACKS / "approvals" / "TT05_2026.json").exists() and not (REPO_PACKS / "approvals" / "_lich_su").exists()
+    assert not (packs / "approvals" / "TT05_2026.json").exists() and not (packs / "approvals" / "_lich_su").exists()
 
 
-def test_revised_in_marks_exactly_the_changed_clauses():
-    pack = build_noi_bo_pack.build(REPO_PACKS / "approvals" / "NOI_BO_WX.json")
+def test_live_repo_packs_are_consistent_in_any_governance_state():
+    """What must hold for the live packs whether pristine, source-verified or approved: they load (trust chain:
+    every APPROVED clause has its decision and a VERIFIED source), every VERIFIED source is bound to its content
+    and has a person and a date. (That the generators reproduce the committed pack files byte for byte is checked
+    by the reproduction tests named at the end.)"""
+    from hstk.packcheck import content_sha256
+
+    load_packs(REPO_PACKS, [f"{NOI_BO}.json", f"{TT05}.json"])  # raises on any broken trust chain
+    sources = json.loads((REPO_PACKS / "sources" / f"{TT05}.json").read_text(encoding="utf-8"))
+    for e in sources["entries"]:
+        assert e["content_sha256"] == content_sha256(e["source_ref"], e["page"], e["quote"], e.get("segments"))
+        if e["status"] == "VERIFIED":
+            assert e["verified_by"] and e["verified_on"], e["clause_id"]
+            assert e["verified_sha256"] == e["content_sha256"], e["clause_id"]
+    # byte-for-byte reproduction by the generators: test_noi_bo_pack_still_reproduced, test_tt05_pack_reproduced_by_generator
+
+
+def test_revised_in_marks_exactly_the_changed_clauses(packs):
+    pack = build_noi_bo_pack.build(packs / "approvals" / "NOI_BO_WX.json")
     assert {c["clause_id"] for c in pack["clauses"] if c.get("revised_in")} == {
         "NOI_BO_WX:SHEET_REF_IN_RANGE", "NOI_BO_WX:HUMAN_D1", "NOI_BO_WX:HUMAN_D2", "NOI_BO_WX:HUMAN_E1"}
     assert {c["revised_in"] for c in pack["clauses"] if c.get("revised_in")} == {"2026.2"}

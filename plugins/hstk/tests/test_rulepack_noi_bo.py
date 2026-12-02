@@ -8,7 +8,10 @@ import hstk.rules  # noqa: F401
 from hstk.contracts import ApprovalStatus, CheckKind, RulePack
 from hstk.engine import REGISTRY
 
-PACK = Path(__file__).resolve().parents[1] / "rulepacks" / "NOI_BO_WX.json"
+from audit_helpers import shared_pristine_dir
+
+PACK = Path(__file__).resolve().parents[1] / "rulepacks" / "NOI_BO_WX.json"  # live: only state-independent checks
+PRISTINE_PACK = shared_pristine_dir() / "NOI_BO_WX.json"  # as first shipped: every clause PENDING
 
 
 def test_pack_valid():
@@ -66,7 +69,7 @@ def test_active_json_is_gone():
     assert not hasattr(hstk.rulepack, "load_active")
 
 
-APPROVALS = PACK.parent / "approvals" / "NOI_BO_WX.json"
+APPROVALS = shared_pristine_dir() / "approvals" / "NOI_BO_WX.json"  # the historical 2026.1 approvals
 
 
 def _builder():
@@ -99,7 +102,7 @@ def _decision(cid, status="APPROVED", sha=True):
 
 
 def test_repo_pack_is_2026_2_and_all_pending_because_approvals_are_2026_1():
-    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    pack = RulePack.model_validate_json(PRISTINE_PACK.read_text(encoding="utf-8"))
     approvals = json.loads(APPROVALS.read_text(encoding="utf-8"))
     assert (pack.edition, approvals["edition"]) == ("2026.2", "2026.1")
     assert len(pack.clauses) == 39
@@ -109,7 +112,7 @@ def test_repo_pack_is_2026_2_and_all_pending_because_approvals_are_2026_1():
 def test_ceo_approved_whole_pack_2026_1_on_2026_12_02():
     # the historical record of the 2026.1 approval; the 2026.2 pack waits for a new decision
     data = json.loads(APPROVALS.read_text(encoding="utf-8"))
-    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    pack = RulePack.model_validate_json(PRISTINE_PACK.read_text(encoding="utf-8"))
     assert (data["pack_id"], data["edition"]) == (pack.pack_id, "2026.1")
     ids = [d["clause_id"] for d in data["decisions"]]
     new_in_2026_2 = {f"NOI_BO_WX:{r}" for r in ("DOC_READABLE", "DOC_CODE_IN_TREE", "DOC_RETIRED_TERM_ABSENT",
@@ -189,7 +192,7 @@ def test_sheet_ref_clause_scope_describes_n_of_m():
 
 
 def test_doc_clauses_in_pack():
-    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    pack = RulePack.model_validate_json(PRISTINE_PACK.read_text(encoding="utf-8"))
     by_rule = {c.rule_id: c for c in pack.clauses if c.rule_id}
     for rid in ("DOC_READABLE", "DOC_CODE_IN_TREE", "DOC_RETIRED_TERM_ABSENT", "DOC_ABSENT_DOC_REF",
                 "COVER_SYMBOL_MATCH_BODY"):

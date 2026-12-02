@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from audit_helpers import REPO_PACKS, consistent_pack_dir
+from audit_helpers import REPO_PACKS, consistent_pack_dir, shared_pristine_dir
 from hstk import packcheck
 from hstk.contracts import ApprovalStatus
 from hstk.rulepack import load_packs, pack_origin
@@ -41,9 +41,10 @@ def test_consistent_dir_loads_every_clause_approved(packs):
         assert loaded.clauses and all(c.approval_status == ApprovalStatus.APPROVED for c in loaded.clauses)
 
 
-def test_repo_packs_load_all_pending():
+def test_pristine_packs_load_all_pending():
     for name in (TT05, NOI_BO):
-        assert all(c.approval_status == ApprovalStatus.PENDING for c in load_packs(REPO_PACKS, [name])[0].clauses)
+        assert all(c.approval_status == ApprovalStatus.PENDING
+                   for c in load_packs(shared_pristine_dir(), [name])[0].clauses)
 
 
 def test_hand_edited_to_approved_without_decision_is_refused(tmp_path):
