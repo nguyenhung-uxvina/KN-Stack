@@ -115,14 +115,15 @@
       "standard_code": "05/2026/TT-BQP",
       "edition": "2026.1",
       "effective_date": "2026-01-14",
-      "scope": "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân trong phần thông số. Chữ Đ được chấp nhận theo ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai — đây là cách hiểu của người dựng luật, chờ CEO duyệt.",
+      "scope": "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân (viết «x» hoặc «×») khi đứng giữa hai chữ số trong phần thông số. Chữ Đ được chấp nhận theo ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai. Hai điểm sau là cách hiểu của người dựng luật, chờ CEO duyệt.",
       "check_kind": "MACHINE",
       "rule_id": "PRODUCT_SYMBOL_FORMAT",
       "severity": "BLOCKER",
       "required_fact_kinds": [],
       "params": {
         "check": "charset",
-        "allowed": "A-ZĐ0-9,x×-"
+        "allowed": "A-ZĐ0-9-",
+        "between_digits": ",x×"
       },
       "source_quote": "a) Ký hiệu sản phẩm bao gồm các ký tự latin, chữ in hoa, số, dấu gạch nối; không sử dụng ký tự dấu chấm (.) và dấu cách (khoảng trống); [...] Thông số nhận dạng sản phẩm trong ký hiệu sản phẩm không bao gồm đơn vị đo lường của thông số đó; trường hợp thông số lẻ cho phép chỉ sử dụng phần nguyên của thông số; khi cần thiết phải có cả phần lẻ phải dùng dấu phẩy (,) giữa phần nguyên và phần lẻ của thông số; trường hợp sử dụng nhiều hơn một thông số nhận dạng thì giữa các thông số phải có dấu nhân (×) có cỡ dấu bằng hai phần ba (2/3) cỡ chữ số của thông số. Ví dụ: Đạn bắn tỉa 7,62×51 mm; [...] Ví dụ: Đạn cối 100mm, tác dụng nổ phá sát thương, ký hiệu: ĐC-100-PST.",
       "source_verified": "CHƯA ĐỐI CHIẾU",

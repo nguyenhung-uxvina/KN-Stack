@@ -11,6 +11,7 @@ from hstk.contracts import (ApprovalStatus, CheckKind, Fact, Finding, Result, Ru
 from hstk.engine import AuditResult
 from hstk.humancheck import HumanCheck
 from hstk.profile import PROFILE_DIR, DossierProfile
+from hstk.rulepack import source_unverified
 
 _SEVERITY_ORDER = {"BLOCKER": 0, "MAJOR": 1, "MINOR": 2}
 
@@ -33,13 +34,6 @@ def _checks_by_open_clause(result: AuditResult, checks: list[HumanCheck] | None)
     """Recorded checks whose clause is among the human items of this run (the others no longer apply)."""
     ids = {h.clause_id for h in result.human_items}
     return {c.clause_id: c for c in checks or [] if c.clause_id in ids}
-
-
-_UNVERIFIED_PREFIXES = ("CHƯA ĐỐI CHIẾU", "LỆCH")
-
-
-def source_unverified(c) -> bool:
-    return not c.source_verified or c.source_verified.startswith(_UNVERIFIED_PREFIXES)
 
 
 def pending_source_clauses(packs: list[RulePack], mark: str) -> list:
@@ -89,7 +83,7 @@ def summary_lines(c: Counts) -> list[str]:
 
 
 def banner(c: Counts, clauses_run: int) -> str | None:
-    if clauses_run == 0 and c.pending_machine > 0:
+    if clauses_run == 0 and (c.pending_machine > 0 or c.pending_source > 0):
         source = f"; {c.pending_source} điều khoản chờ đối chiếu nguồn" if c.pending_source else ""
         return (f"CHƯA CÓ LUẬT NÀO CHẠY — {c.pending_machine} luật máy và {c.pending_human} mục kiểm có người "
                 f"chưa được duyệt{source}. Kết quả dưới đây không nói lên hồ sơ đạt hay không.")

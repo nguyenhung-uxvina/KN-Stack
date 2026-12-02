@@ -11,10 +11,12 @@ import re
 from hstk.contracts import Clause, Fact
 from hstk.engine import NeedEvidence, RuleContext, Violation, rule
 from hstk.rules.common import sheet_facts, where
+from hstk.text import nfc
 
 V = "0.2.0"
 BODY_TYPES = ("ĐK", "TM", "HS", "TH", "PM")  # text documents that must carry their own symbol in the body
-GROUPED_SUFFIXES = {"BV"}  # drawing sets legitimately cite sub-assemblies as «<code>.01.02 BV»
+CITABLE_WITH_GROUPS = {"BV"}  # «<code>.01.02 BV» cites a sub-assembly drawing set anywhere; the BV no_groups
+# clause therefore looks only at the BV cover, never at citations in other documents
 NAMES = {"sheets": "bản vẽ sản phẩm (tờ bản vẽ)", "BV": "bản vẽ sản phẩm (bìa bộ bản vẽ)",
          "ĐK": "điều kiện kỹ thuật", "TM": "thuyết minh kỹ thuật", "HS": "hướng dẫn sử dụng",
          "TH": "tài liệu gộp thuyết minh kỹ thuật và hướng dẫn sử dụng", "PM": "phân tích, thiết kế phần mềm"}
@@ -34,7 +36,7 @@ def components_missing(required: list[list[str]], have: set[str]) -> list[str]:
             continue
         first = NAMES.get(group[0].partition(":")[0], group[0])
         tail = f" (chấp nhận: {'; '.join(_alt(t) for t in group)})" if len(group) > 1 else ""
-        out.append(f"Thiếu {first}{tail}.")
+        out.append(f"Thiếu {first}{tail}")
     return out
 
 
@@ -55,28 +57,31 @@ def _char_name(ch: str) -> str:
     return CHAR_NAMES.get(ch, f"«{ch}»")
 
 
-def symbol_problems(symbol: str, check: str, *, allowed: str | None = None, max_len: int | None = None) -> list[str]:
-    """Problems of a product symbol: «charset» (characters outside allowed) or «length» (more than max_len)."""
+def symbol_problems(symbol: str, check: str, *, allowed: str | None = None, between_digits: str | None = None,
+                    max_len: int | None = None) -> list[str]:
+    """Problems of a product symbol: «charset» (characters outside allowed; those in between_digits only when
+    a digit stands on both sides) or «length» (more than max_len)."""
+    symbol = nfc(symbol)
     if check == "length":
         if max_len is not None and len(symbol) > max_len:
-            return [f"Ký hiệu sản phẩm «{symbol}» dài {len(symbol)} ký tự, quá {max_len} ký tự."]
+            return [f"Ký hiệu sản phẩm «{symbol}» dài {len(symbol)} ký tự, quá {max_len} ký tự"]
         return []
     if check != "charset" or allowed is None:
         raise ValueError(f"Kiểm tra ký hiệu sản phẩm không hợp lệ: {check!r}")
     ok, bad = _allowed_chars(allowed), {}
     for i, ch in enumerate(symbol):
-        # lowercase x is only the multiplication sign of a size such as 7,62x51: it needs a digit on both sides
-        between_digits = 0 < i < len(symbol) - 1 and symbol[i - 1].isdigit() and symbol[i + 1].isdigit()
-        if ch not in ok or (ch == "x" and not between_digits):
+        inside = 0 < i < len(symbol) - 1 and symbol[i - 1].isdigit() and symbol[i + 1].isdigit()
+        if not (ch in ok or (ch in (between_digits or "") and inside)):
             bad.setdefault(ch, i + 1)
     if not bad:
         return []
     listed = ", ".join(f"{_char_name(ch)} (vị trí {pos})" for ch, pos in bad.items())
-    return [f"Ký hiệu sản phẩm «{symbol}» có ký tự không được phép: {listed}."]
+    return [f"Ký hiệu sản phẩm «{symbol}» có ký tự không được phép: {listed}"]
 
 
 def code_structure_problems(code: str, industry: str, product_symbol: str) -> list[str]:
     """Problems of a design code «<industry>.<symbol>(.<2-3 digits>)+(-<n>)?»; each kind of problem on its own."""
+    code, industry, product_symbol = nfc(code), nfc(industry), nfc(product_symbol)
     problems: list[str] = []
     head, _, rest = code.partition(".")
     if head != industry:
@@ -87,10 +92,18 @@ def code_structure_problems(code: str, industry: str, product_symbol: str) -> li
         part, dot, after = rest.partition(".")
         problems.append(f"ký hiệu sản phẩm «{part}» khác ký hiệu khai «{product_symbol}»")
         tail = dot + after
-    groups = [g for g in re.sub(r"-\d+$", "", tail).split(".") if g != ""]
-    if not groups:
+    if tail.endswith("-"):
+        problems.append("gạch nối ở cuối mã hiệu không kèm số phương án")
+        tail = tail[:-1]
+    tail = re.sub(r"-\d+$", "", tail)
+    body = tail[1:] if tail.startswith(".") else tail
+    if not body:
         problems.append("không có nhóm số hiệu sau ký hiệu sản phẩm")
-    problems += [f"nhóm «{g}» không phải 2 đến 3 chữ số" for g in groups if not re.fullmatch(r"\d{2,3}", g)]
+    for g in body.split(".") if body else []:
+        if not g:
+            problems.append("nhóm rỗng, không phải 2 đến 3 chữ số")
+        elif not re.fullmatch(r"\d{2,3}", g):
+            problems.append(f"nhóm «{g}» không phải 2 đến 3 chữ số")
     return problems
 
 
@@ -108,6 +121,7 @@ def text_doc_symbol_problems(code: str, groups: str, sep: str, doc_suffix: str, 
                              expected_suffix: str | None) -> list[str]:
     """Problems of one document symbol. «no_groups»: the symbol carries no number groups.
     «suffix»: the separator is one ordinary space and, when expected_suffix is given, the suffix equals it."""
+    code, groups = nfc(code), nfc(groups)
     label = f"«{code} {doc_suffix}»"
     if check == "no_groups":
         return [f"ký hiệu {label} mang nhóm số hiệu «{groups}», không được có"] if groups else []
@@ -124,7 +138,7 @@ def text_doc_symbol_problems(code: str, groups: str, sep: str, doc_suffix: str, 
 def industry_code_problems(industry: str, codes: list[str]) -> list[str]:
     if industry in codes:
         return []
-    return [f"Mã ngành «{industry}» không có trong danh sách của Phụ lục III ({', '.join(codes)})."]
+    return [f"Mã ngành «{nfc(industry)}» không có trong danh sách của Phụ lục III ({', '.join(codes)})"]
 
 
 def _basis(clause: Clause) -> str:
@@ -138,7 +152,7 @@ def dossier_components(ctx: RuleContext, clause: Clause):
     have = {f"{f.value['doc_type']}:{f.value['role']}" for f in docs} | ({"sheets"} if sheets else set())
     attach = docs or sheets[:1] or sheet_facts(ctx, "sheet_file")[:1]
     for problem in components_missing(clause.params["required"], have):
-        yield Violation(f"{problem[:-1]} theo {_basis(clause)}.", list(attach))
+        yield Violation(f"{problem} theo {_basis(clause)}.", list(attach))
 
 
 @rule("PRODUCT_SYMBOL_FORMAT", V)
@@ -147,8 +161,9 @@ def product_symbol_format(ctx: RuleContext, clause: Clause):
     if not symbol:
         raise NeedEvidence("chưa khai ký hiệu sản phẩm")
     p = clause.params
-    for problem in symbol_problems(symbol, p["check"], allowed=p.get("allowed"), max_len=p.get("max_len")):
-        yield Violation(f"{problem[:-1]} (theo {_basis(clause)}).")
+    for problem in symbol_problems(symbol, p["check"], allowed=p.get("allowed"),
+                                   between_digits=p.get("between_digits"), max_len=p.get("max_len")):
+        yield Violation(f"{problem} (theo {_basis(clause)}).")
 
 
 @rule("DESIGN_CODE_STRUCTURE", V)
@@ -171,7 +186,7 @@ def industry_code_listed(ctx: RuleContext, clause: Clause):
     if not ctx.profile.industry_code:
         raise NeedEvidence("chưa khai mã ngành")
     for problem in industry_code_problems(ctx.profile.industry_code, clause.params["codes"]):
-        yield Violation(problem)
+        yield Violation(problem + ".")
 
 
 _AREAS = {"header": " (đầu trang)", "footer": " (chân trang)"}
@@ -181,11 +196,11 @@ def _no_groups(ctx: RuleContext, clause: Clause, files: dict[str, Fact]):
     types = set(clause.params["doc_types"])
     for s in ctx.facts("doc_symbol"):
         f = files.get(s.locator.document)
-        if f is None or not s.value["groups"]:
+        if f is None or not s.value["groups"] or s.value["doc_suffix"] == "TT":  # a TT citation is never judged
             continue
         on_cover = f.value["role"] == "cover" and f.value["doc_type"] in types
         # a body's own symbol is covered here too: its suffix is its doc_type
-        cited = s.value["doc_suffix"] in types - GROUPED_SUFFIXES
+        cited = s.value["doc_suffix"] in types - CITABLE_WITH_GROUPS
         if on_cover or cited:
             v = s.value
             for p in text_doc_symbol_problems(v["code"], v["groups"], v["sep"], v["doc_suffix"],

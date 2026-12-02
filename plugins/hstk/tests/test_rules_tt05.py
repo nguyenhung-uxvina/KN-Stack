@@ -1,13 +1,13 @@
 """Task 6: Circular 05 rules (Điều 8, 16, 17, Phụ lục III) and source-pending reporting."""
-import json
 import re
+import unicodedata
 from pathlib import Path
 
 import docx
 import ezdxf
 import pytest
 
-from audit_helpers import REPO_PACKS, audit_fake, verified_pack_dir
+from audit_helpers import REPO_PACKS, audit_fake
 from fake_dossier import make_fake_dossier
 from hstk.contracts import ApprovalStatus
 from hstk.engine import run_audit
@@ -20,11 +20,19 @@ from hstk.rules import tt05
 
 NBSP = chr(0xA0)
 MUL = chr(0xD7)
-ALLOWED = "A-ZĐ0-9,x×-"
+ALLOWED = "A-ZĐ0-9-"
+BETWEEN = ",x×"
 BOTH = ["NOI_BO_WX.json", "TT05_2026.json"]
 BODY_TH, BODY_DK = "tai_lieu/tmkt.docx", "tai_lieu/dkkt.docx"
 COVER_BV, COVER_DK = "bia/bia_bv.docx", "bia/bia_dk.docx"
 K1C = "TT05:D8_K1C_COMPONENTS"
+VERIFIED: Path  # the session-wide verified and approved pack dir (read-only), set by the autouse fixture below
+
+
+@pytest.fixture(autouse=True)
+def _verified_dir(verified_packs):
+    global VERIFIED
+    VERIFIED = verified_packs
 
 
 def _run(tmp_path, mutate=None, mark="T", with_docs=True):
@@ -39,7 +47,7 @@ def _run(tmp_path, mutate=None, mark="T", with_docs=True):
             mutate(profile)
 
     res = audit_fake(tmp_path / "d", approve_all=False, mutate=both, with_docs=with_docs,
-                     pack_dir=verified_pack_dir(tmp_path), pack_names=BOTH)
+                     pack_dir=VERIFIED, pack_names=BOTH)
     return res, [f for f in res.findings if f.clause_id.startswith("TT05:")]
 
 
@@ -89,29 +97,42 @@ def test_components_missing_pure():
 
 def test_symbol_charset_and_length():
     for bad in ("XX.00", "xx-00", "XX 00"):
-        assert tt05.symbol_problems(bad, "charset", allowed=ALLOWED), bad
-    assert "dấu chấm" in tt05.symbol_problems("XX.00", "charset", allowed=ALLOWED)[0]
-    assert "khoảng trắng" in tt05.symbol_problems("XX 00", "charset", allowed=ALLOWED)[0]
+        assert tt05.symbol_problems(bad, "charset", allowed=ALLOWED, between_digits=BETWEEN), bad
+    assert "dấu chấm" in tt05.symbol_problems("XX.00", "charset", allowed=ALLOWED, between_digits=BETWEEN)[0]
+    assert "khoảng trắng" in tt05.symbol_problems("XX 00", "charset", allowed=ALLOWED, between_digits=BETWEEN)[0]
     assert tt05.symbol_problems("ABCDEFGHIJKLM", "length", max_len=12)
     assert "13" in tt05.symbol_problems("ABCDEFGHIJKLM", "length", max_len=12)[0]
     assert tt05.symbol_problems("ABCDEFGHIJKL", "length", max_len=12) == []
-    assert tt05.symbol_problems("XX-00", "charset", allowed=ALLOWED) == []
+    assert tt05.symbol_problems("XX-00", "charset", allowed=ALLOWED, between_digits=BETWEEN) == []
 
 
 def test_symbol_charset_accepts_decimal_and_multiply():
-    assert tt05.symbol_problems("XX-7,62x51", "charset", allowed=ALLOWED) == []
-    assert tt05.symbol_problems("XX-7,62" + MUL + "51", "charset", allowed=ALLOWED) == []
+    assert tt05.symbol_problems("XX-7,62x51", "charset", allowed=ALLOWED, between_digits=BETWEEN) == []
+    assert tt05.symbol_problems("XX-7,62" + MUL + "51", "charset", allowed=ALLOWED, between_digits=BETWEEN) == []
+
+
+def test_symbol_digit_context_signs():
+    for ok in ("XX-7,62x51", "XX-7,62" + MUL + "51", "XX-5" + MUL + "5"):
+        assert tt05.symbol_problems(ok, "charset", allowed=ALLOWED, between_digits=BETWEEN) == [], ok
+    for bad in ("XX-00" + MUL, "x5", "XX-5xX", "XX-,5", "XX-5,", "XX-5" + MUL + "X", "XX-5,,5"):
+        assert tt05.symbol_problems(bad, "charset", allowed=ALLOWED, between_digits=BETWEEN), bad
+
+
+def test_symbol_problems_nfc():
+    nfd = unicodedata.normalize("NFD", "XĂ-00")
+    got = tt05.symbol_problems(nfd, "charset", allowed=ALLOWED, between_digits=BETWEEN)
+    assert len(got) == 1 and "«Ă»" in got[0] and "vị trí 2" in got[0]
 
 
 def test_symbol_charset_rejects_accented_capitals():
-    got = tt05.symbol_problems("XĂ-00", "charset", allowed=ALLOWED)
+    got = tt05.symbol_problems("XĂ-00", "charset", allowed=ALLOWED, between_digits=BETWEEN)
     assert got and "Ă" in got[0]
-    assert len(tt05.symbol_problems("X.X.X", "charset", allowed=ALLOWED)) == 1  # a character is listed once
+    assert len(tt05.symbol_problems("X.X.X", "charset", allowed=ALLOWED, between_digits=BETWEEN)) == 1  # a character is listed once
 
 
 def test_symbol_clean_passes():
     for ok in ("XX-00", "ĐC-100-PST", "XX-7,62x51"):
-        assert tt05.symbol_problems(ok, "charset", allowed=ALLOWED) == []
+        assert tt05.symbol_problems(ok, "charset", allowed=ALLOWED, between_digits=BETWEEN) == []
         assert tt05.symbol_problems(ok, "length", max_len=12) == []
 
 
@@ -130,6 +151,23 @@ def test_code_structure_pure():
     assert "ký hiệu sản phẩm" in f("99.XY-00.00.01")[0]
     assert "nhóm số hiệu" in f("99.XX-00")[0]
     assert len(f("98.XY-00.1.00")) == 3  # wrong industry, wrong symbol, one-digit group: reported separately
+
+
+def test_code_structure_empty_groups_and_dangling_dash():
+    def f(code):
+        return tt05.code_structure_problems(code, "99", "XX-00")
+
+    for bad in ("99.XX-00.00.", "99.XX-00..00", "99.XX-00.00.01."):
+        got = f(bad)
+        assert got and any("nhóm rỗng, không phải 2 đến 3 chữ số" in p for p in got), bad
+    assert any("nhóm số hiệu" in p for p in f("99.XX-00"))
+    assert any("số phương án" in p for p in f("99.XX-00.00.01-"))
+    assert f("99.XX-00.00.01-") != []
+
+
+def test_code_structure_nfc():
+    nfd = unicodedata.normalize("NFD", "XÊ-00")
+    assert tt05.code_structure_problems("99." + nfd + ".00.01", "99", "XÊ-00") == []
 
 
 def test_code_structure_variant_clean():
@@ -176,7 +214,7 @@ def test_components_mark_t_missing_dk(tmp_path):
     assert _ids(found) == ["D8_K1C_COMPONENTS"]
     assert "điều kiện kỹ thuật" in found[0].message and "Điều 8 khoản 1 điểm c" in found[0].message
     profile = load_profile(tmp_path / "d")
-    packs = load_packs(tmp_path / "packs_verified", BOTH)
+    packs = load_packs(VERIFIED, BOTH)
     md = render_markdown(profile, res, "r", packs, [])
     assert re.search(r"\| TT05:D8_K1C_COMPONENTS \| Điều 8 khoản 1 điểm c", md)
 
@@ -370,6 +408,15 @@ def test_text_doc_symbol_tt_citation_ignored(tmp_path):
     assert found == []
 
 
+def test_text_doc_symbol_tt_on_cover_ignored_by_no_groups(tmp_path):
+    def cite(profile):
+        for rel in (COVER_DK, COVER_BV):
+            _edit(profile, rel, lambda d: d.add_paragraph("Xem 99.XX-00.00.01 TT."))
+
+    _, found = _run(tmp_path, cite)
+    assert found == []
+
+
 def test_text_doc_symbol_unreadable_skipped(tmp_path):
     def corrupt(profile):
         (Path(profile.root) / BODY_TH).write_bytes(b"day khong phai tep docx")
@@ -420,7 +467,7 @@ def test_pending_source_mark_a_counts_k1d(tmp_path):
 
 def test_pending_source_zero_when_verified(tmp_path):
     profile = make_fake_dossier(tmp_path / "d")
-    packs = load_packs(verified_pack_dir(tmp_path), BOTH)
+    packs = load_packs(VERIFIED, BOTH)
     res = run_audit(profile, extract_all(profile), packs)
     assert counts(res, packs, "T").pending_source == 0
     md = render_markdown(profile, res, "r", packs, [])
@@ -433,6 +480,15 @@ def test_banner_mentions_pending_source(tmp_path):
     assert res.clauses_run == 0
     first = status_lines(counts(res, packs, "T"), 0)[0]
     assert "11 điều khoản chờ đối chiếu nguồn" in first
+
+
+def test_banner_when_only_human_clauses_pending_source():
+    from hstk.report import Counts, banner
+
+    c = Counts(0, 0, 0, 0, 0, pending_machine=0, pending_human=3, pending_source=3)
+    text = banner(c, 0)
+    assert text and "3 điều khoản chờ đối chiếu nguồn" in text
+    assert banner(Counts(0, 0, 0, 0, 0, pending_human=3), 0) is None
 
 
 def test_old_pack_only_reports_no_pending_source(tmp_path):
@@ -453,7 +509,7 @@ def test_pending_source_ignores_packs_without_the_flag(tmp_path):
 def test_report_shows_basis_column_and_source_verified_ratio(tmp_path):
     res, found = _run(tmp_path, lambda p: setattr(p, "industry_code", "20"), with_docs=False)
     profile = load_profile(tmp_path / "d")
-    packs = load_packs(tmp_path / "packs_verified", BOTH)
+    packs = load_packs(VERIFIED, BOTH)
     md = render_markdown(profile, res, "r", packs, [])
     assert "| Mức | Tờ/tài liệu | Điều khoản | Căn cứ | Nội dung | Mã phát hiện |" in md
     assert "nguồn đã đối chiếu 12/12" in md
@@ -484,6 +540,30 @@ def test_internal_pack_findings_have_empty_basis_cell(tmp_path):
 
 def test_human_check_accepts_tt05_human_clause(tmp_path):
     _run(tmp_path)
-    packs = load_packs(tmp_path / "packs_verified", BOTH)
+    packs = load_packs(VERIFIED, BOTH)
     c = record_check(tmp_path / "d", "TT05:D16_K1C_NAMES", "DAT", "Người kiểm giả", "Đã xem tên.", packs)
     assert c.clause_id == "TT05:D16_K1C_NAMES"
+
+
+def test_source_unverified_is_one_shared_predicate():
+    from hstk import report, rulepack
+
+    assert report.source_unverified is rulepack.source_unverified
+    clause = load_packs(REPO_PACKS, ["TT05_2026.json"])[0].clauses[0]
+    for label, expected in (("", True), ("  ", True), ("CHƯA ĐỐI CHIẾU", True), ("LỆCH BẢN GỐC, x", True),
+                            ("Người kiểm, 2026-12-03", False)):
+        clause.source_verified = label
+        assert rulepack.source_unverified(clause) is expected, label
+
+
+def test_pure_fragments_have_no_trailing_period():
+    codes = [f"{n:02d}" for n in range(1, 20)]
+    fragments = [
+        *tt05.components_missing([["ĐK:body"], ["TM:body", "TH:body"]], set()),
+        *tt05.symbol_problems("XX.00", "charset", allowed=ALLOWED, between_digits=BETWEEN),
+        *tt05.symbol_problems("ABCDEFGHIJKLM", "length", max_len=12),
+        *tt05.code_structure_problems("98.XY-00.1.", "99", "XX-00"),
+        *tt05.text_doc_symbol_problems("99.XX-00.01", ".01", "  ", "BV", check="no_groups", expected_suffix=None),
+        *tt05.text_doc_symbol_problems("99.XX-00", "", "  ", "TH", check="suffix", expected_suffix="ĐK"),
+        *tt05.industry_code_problems("20", codes)]
+    assert len(fragments) >= 8 and not [x for x in fragments if x.endswith(".")]

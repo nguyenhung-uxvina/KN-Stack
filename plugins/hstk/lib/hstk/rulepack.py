@@ -26,13 +26,19 @@ def load_packs(pack_dir: Path, active: list[str]) -> list[RulePack]:
     return packs
 
 
+def source_unverified(clause: Clause) -> bool:
+    """True when the clause's source is not verified: a label that is empty, «CHƯA ĐỐI CHIẾU…» or «LỆCH…»."""
+    label = clause.source_verified.strip()
+    return not label or label.startswith(("CHƯA ĐỐI CHIẾU", "LỆCH"))
+
+
 def _refuse_unverified_approvals(pack: RulePack) -> None:
     """Fail closed: in a pack that requires source verification no APPROVED clause may carry an unverified source."""
     if not pack.requires_source_verification:
         return
     bad = [c.clause_id for c in pack.clauses
            if c.approval_status == ApprovalStatus.APPROVED
-           and c.source_verified.startswith(("CHƯA ĐỐI CHIẾU", "LỆCH"))]
+           and source_unverified(c)]
     if bad:
         raise ValueError(f"Gói {pack.pack_id} có điều khoản đã duyệt nhưng nguồn trích dẫn chưa đối chiếu: "
                          f"{', '.join(bad)}. Không chạy gói này; sinh lại gói sau khi đối chiếu nguồn.")

@@ -16,3 +16,11 @@ def _no_real_oda_converter(monkeypatch, tmp_path_factory):
     import hstk.extract.combined as combined
 
     monkeypatch.setattr(combined, "DEFAULT_ODA", nope)
+
+
+@pytest.fixture(scope="session")
+def verified_packs(tmp_path_factory):
+    """Verified and approved copy of the repo packs, built once; tests only read it."""
+    from audit_helpers import verified_pack_dir
+
+    return verified_pack_dir(tmp_path_factory.mktemp("verified"))

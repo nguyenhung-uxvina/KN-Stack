@@ -1,5 +1,6 @@
 """Build rulepacks/TT05_2026.json (clauses of Circular 05/2026/TT-BQP; quotes come from rulepacks/sources/TT05_2026.json).
 Usage: python build_tt05_pack.py [out [approvals [sources]]]."""
+import copy
 import sys
 from pathlib import Path
 
@@ -31,11 +32,12 @@ CLAUSES = [
   "(ký hiệu TH theo Điều 17 khoản 3 điểm e) được tính là có cả thuyết minh kỹ thuật và hướng dẫn sử dụng.",
   [("test_components_mark_a_requires_hs", "FAIL", "Hồ sơ dấu A chỉ có thuyết minh kỹ thuật, thiếu hướng dẫn sử dụng"),
    ("test_components_mark_a_th_replaces_hs", "PASS", "Tài liệu gộp thuyết minh và hướng dẫn thay được hướng dẫn sử dụng")]),
- ("D16_K5A_SYMBOL_CHARSET", "MACHINE", "PRODUCT_SYMBOL_FORMAT", {"check": "charset", "allowed": "A-ZĐ0-9,x×-"}, [], ALL,
+ ("D16_K5A_SYMBOL_CHARSET", "MACHINE", "PRODUCT_SYMBOL_FORMAT", {"check": "charset", "allowed": "A-ZĐ0-9-", "between_digits": ",x×"}, [], ALL,
   "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. "
-  "Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân trong phần thông số. Chữ Đ được chấp nhận theo "
-  "ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) "
-  "bị coi là sai — đây là cách hiểu của người dựng luật, chờ CEO duyệt.",
+  "Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân (viết «x» hoặc «×») khi đứng giữa hai chữ số "
+  "trong phần thông số. Chữ Đ được chấp nhận theo ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu "
+  "khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai. Hai điểm sau là cách hiểu của người dựng luật, "
+  "chờ CEO duyệt.",
   [("test_symbol_charset_and_length", "FAIL", "Ký hiệu có chữ thường, dấu chấm hoặc khoảng trắng"),
    ("test_symbol_charset_accepts_decimal_and_multiply", "PASS", "Dấu phẩy và dấu nhân trong phần thông số được chấp nhận"),
    ("test_symbol_charset_rejects_accented_capitals", "FAIL", "Chữ in hoa có dấu ngoài Đ bị coi là sai"),
@@ -86,8 +88,8 @@ def clause(suffix, kind, rule_id, params, kinds, marks, scope, tests):
     return {"clause_id": f"TT05:{suffix}", "issuing_authority": "Bộ Quốc phòng", "standard_code": "05/2026/TT-BQP",
             "edition": EDITION, "effective_date": "2026-01-14", "scope": scope, "check_kind": kind,
             "rule_id": rule_id, "severity": "BLOCKER" if kind == "MACHINE" else "MAJOR",
-            "required_fact_kinds": kinds, "params": params, "source_quote": "", "source_verified": "",
-            "applies_to_marks": marks,
+            "required_fact_kinds": copy.deepcopy(kinds), "params": copy.deepcopy(params),
+            "source_quote": "", "source_verified": "", "applies_to_marks": copy.deepcopy(marks),
             "test_cases": [{"name": n, "expected": e, "description": d} for n, e, d in tests],
             "approval_status": "PENDING", "approved_by": None}
 

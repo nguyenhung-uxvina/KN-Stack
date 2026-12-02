@@ -162,7 +162,8 @@ def test_params_per_clause():
     base = [["sheets"], ["ĐK:body"], ["TM:body", "TH:body"]]  # no cover group: a cover is not in Điều 8
     assert c["TT05:D8_K1C_COMPONENTS"].params == {"required": base}
     assert c["TT05:D8_K1D_COMPONENTS"].params == {"required": base + [["HS:body", "TH:body"]]}
-    assert c["TT05:D16_K5A_SYMBOL_CHARSET"].params == {"check": "charset", "allowed": "A-ZĐ0-9,x×-"}
+    assert c["TT05:D16_K5A_SYMBOL_CHARSET"].params == {
+        "check": "charset", "allowed": "A-ZĐ0-9-", "between_digits": ",x×"}
     assert c["TT05:D16_K5B_SYMBOL_LENGTH"].params == {"check": "length", "max_len": 12}
     assert c["TT05:D17_K2_CODE_STRUCTURE"].params == {}
     assert c["TT05:D17_K2DD_TEXT_DOC_NO_GROUPS"].params == {
@@ -184,9 +185,10 @@ def test_scopes_say_what_the_quotes_support():
         "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết.")
     assert c["TT05:D16_K5A_SYMBOL_CHARSET"].scope == (
         "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng. "
-        "Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân trong phần thông số. Chữ Đ được chấp nhận theo "
-        "ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) "
-        "bị coi là sai — đây là cách hiểu của người dựng luật, chờ CEO duyệt.")
+        "Theo điểm d cùng khoản, luật chấp nhận dấu phẩy và dấu nhân (viết «x» hoặc «×») khi đứng giữa hai chữ số "
+        "trong phần thông số. Chữ Đ được chấp nhận theo ví dụ của chính thông tư (ĐC-100-PST); các chữ in hoa có dấu "
+        "khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai. Hai điểm sau là cách hiểu của người dựng luật, "
+        "chờ CEO duyệt.")
     t, ab = c["TT05:D8_K1C_COMPONENTS"].scope, c["TT05:D8_K1D_COMPONENTS"].scope
     assert t == ("Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. "
                  "Tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH theo Điều 17 khoản 3 điểm e) "
@@ -534,7 +536,7 @@ def _approve(label):
 
 
 @pytest.mark.parametrize("label", [NOT_YET, "CHƯA ĐỐI CHIẾU (nội dung đã đổi sau lần đối chiếu)",
-                                   "LỆCH BẢN GỐC, chưa đối chiếu lại"])
+                                   "LỆCH BẢN GỐC, chưa đối chiếu lại", "", "   "])
 def test_load_packs_refuses_approved_clause_with_unverified_source(tmp_path, label):
     from hstk.rulepack import load_packs
 
@@ -670,3 +672,18 @@ def test_quotes_are_verbatim_in_transcription():
             window = pages[span["page"]] + " " + pages.get(span["page"] + 1, "")
             assert seg and seg in window, (e["clause_id"], seg[:60])
             assert seg[:40] in pages[span["page"]], (e["clause_id"], "bắt đầu không ở trang đã ghi", seg[:40])
+
+
+def test_building_twice_is_independent(tmp_path):
+    first = build_tt05_pack.build(tmp_path / "none.json", SOURCES)
+    for c in first["clauses"]:
+        for v in c["params"].values():
+            if isinstance(v, list):
+                v.append("x")
+        c["params"]["extra"] = 1
+        c["applies_to_marks"].append("Z")
+        c["required_fact_kinds"].append("z")
+    second = build_tt05_pack.build(tmp_path / "none.json", SOURCES)
+    assert second == build_tt05_pack.build(tmp_path / "none.json", SOURCES)
+    assert all("extra" not in c["params"] and "Z" not in c["applies_to_marks"] and "z" not in c["required_fact_kinds"]
+               for c in second["clauses"])

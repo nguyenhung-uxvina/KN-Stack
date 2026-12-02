@@ -67,12 +67,18 @@ def pending_pack_dir(tmp_path: Path) -> Path:
 
 def verified_pack_dir(tmp_path: Path) -> Path:
     """Copy the repo packs into tmp_path/packs_verified: every TT05 source VERIFIED (hash bound to its content),
-    every clause of both packs APPROVED, the TT05 pack regenerated through its generator (repo untouched)."""
+    every clause of both packs APPROVED, the TT05 pack regenerated through its generator (repo untouched).
+
+    The tmp pack is deliberately NOT byte-identical to the generator output: industry code 99 of the fake
+    dossier is added to the PL3 list so that a clean dossier yields no finding. Use it read-only (the
+    `verified_packs` session fixture builds it once)."""
     import json
     import shutil
     import sys
 
-    sys.path.insert(0, str(REPO_PACKS.parent / "tools"))
+    tools = str(REPO_PACKS.parent / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
     import build_tt05_pack
     import packgen
 
