@@ -43,8 +43,8 @@
           "description": "Hai DXF cùng số tờ"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:FRAME_PRESENT",
@@ -84,8 +84,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:TREE_READABLE",
@@ -118,8 +118,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:TITLE_BLOCK_MATCH_TREE",
@@ -156,8 +156,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:CODE_REF_IN_TREE",
@@ -192,8 +192,8 @@
           "description": "Hậu tố biến thể có gốc trong cây"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:SHEET_REF_IN_RANGE",
@@ -233,8 +233,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "revised_in": "2026.2"
     },
     {
@@ -270,8 +270,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:RETIRED_TERM_ABSENT",
@@ -306,8 +306,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:TEXT_HEIGHT_STANDARD",
@@ -343,8 +343,8 @@
           "description": "Tờ bảng kê được bỏ qua"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:LINE_STYLE_STANDARD",
@@ -379,8 +379,8 @@
           "description": "Lớp nét khuất đúng chuẩn"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:PDF_SIZE_MATCH_FRAME",
@@ -416,8 +416,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:BOM_ROW_MATCH_TREE",
@@ -458,8 +458,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:COMBINED_ENTITY_COUNT",
@@ -502,8 +502,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:COMBINED_PDF_MATCH",
@@ -546,8 +546,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:COMBINED_DWG_ROUNDTRIP",
@@ -589,8 +589,8 @@
           "description": "Chuyển ngược khớp"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:NO_TEMP_DIRS",
@@ -625,8 +625,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:REFERENCE_DOC_MARKED",
@@ -666,8 +666,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:DOC_READABLE",
@@ -709,8 +709,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:DOC_CODE_IN_TREE",
@@ -747,8 +747,8 @@
           "description": "Hậu tố biến thể có gốc trong cây"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:DOC_RETIRED_TERM_ABSENT",
@@ -783,8 +783,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:DOC_ABSENT_DOC_REF",
@@ -819,8 +819,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:COVER_SYMBOL_MATCH_BODY",
@@ -867,8 +867,8 @@
           "description": "Hồ sơ giả sạch"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_A9",
@@ -890,8 +890,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_B2",
@@ -913,8 +913,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_B3",
@@ -936,8 +936,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_C2",
@@ -959,8 +959,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D1",
@@ -982,8 +982,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "revised_in": "2026.2"
     },
     {
@@ -1006,8 +1006,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "revised_in": "2026.2"
     },
     {
@@ -1030,8 +1030,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D4",
@@ -1053,8 +1053,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D5",
@@ -1076,8 +1076,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D6",
@@ -1099,8 +1099,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D7",
@@ -1122,8 +1122,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_E1",
@@ -1145,8 +1145,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "revised_in": "2026.2"
     },
     {
@@ -1169,8 +1169,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F1",
@@ -1192,8 +1192,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F2",
@@ -1215,8 +1215,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F3",
@@ -1238,8 +1238,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F4",
@@ -1261,8 +1261,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03"
     }
   ]
 }

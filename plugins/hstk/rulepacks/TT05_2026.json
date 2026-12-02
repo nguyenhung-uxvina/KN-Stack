@@ -62,8 +62,8 @@
           "description": "Tài liệu có khai nhưng không đọc được: báo «có khai nhưng không đọc được», không báo thiếu"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 8 khoản 1 điểm c; Điều 17 khoản 3 điểm e",
       "source_page": 6
     },
@@ -119,8 +119,8 @@
           "description": "Thành phần có khai nhưng không đọc được không bị báo là thiếu"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 8 khoản 1 điểm d; Điều 17 khoản 3 điểm e",
       "source_page": 6
     },
@@ -179,8 +179,8 @@
           "description": "Ký hiệu hợp lệ"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 16 khoản 5 điểm a, d, g",
       "source_page": 13
     },
@@ -218,8 +218,8 @@
           "description": "Ký hiệu hợp lệ"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 16 khoản 5 điểm b",
       "source_page": 13
     },
@@ -261,8 +261,8 @@
           "description": "Không có nhóm số hiệu, hoặc mang phần mở rộng «-T.CC-I.SSS» chưa hỗ trợ"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 17 khoản 2 (điểm a, b, c, d)",
       "source_page": 14
     },
@@ -314,8 +314,8 @@
           "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 17 khoản 2 điểm đ",
       "source_page": 15
     },
@@ -363,8 +363,8 @@
           "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 17 khoản 4 (ví dụ «Bản vẽ sản phẩm: 10.SPL-30 BV»)",
       "source_page": 16
     },
@@ -419,8 +419,8 @@
           "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 17 khoản 3",
       "source_page": 16
     },
@@ -477,8 +477,8 @@
           "description": "Mã ngành trong danh sách"
         }
       ],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Phụ lục III",
       "source_page": 53
     },
@@ -502,8 +502,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 7 khoản 2",
       "source_page": 5
     },
@@ -527,8 +527,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 16 khoản 1 điểm c",
       "source_page": 12
     },
@@ -552,8 +552,8 @@
         "B"
       ],
       "test_cases": [],
-      "approval_status": "PENDING",
-      "approved_by": null,
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
       "source_ref": "Điều 8 khoản 1 điểm c, d",
       "source_page": 6
     }
