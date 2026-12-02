@@ -50,7 +50,7 @@ def summary_lines(c: Counts) -> list[str]:
     return [
         f"Phát hiện của luật máy: {c.machine_open + c.machine_waived} (đã giữ nguyên: {c.machine_waived})"
         f" · Mục kiểm có người còn mở: {c.human_open}"
-        f" · Điều khoản chưa có luật: {c.unruled}"
+        f" · Điều khoản chưa có luật hoặc luật lỗi: {c.unruled}"
         f" · Thiếu dữ kiện: {c.need_evidence}"
         f" · Luật máy chưa duyệt: {c.pending_machine}"
         f" · Mục kiểm có người chưa duyệt: {c.pending_human}"

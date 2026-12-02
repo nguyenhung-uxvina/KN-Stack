@@ -6,12 +6,13 @@ import re
 from hstk.contracts import Clause
 from hstk.engine import NeedEvidence, RuleContext, Violation, rule
 from hstk.rules.common import sheet_facts
+from hstk.text import nfc
 
 V = "0.1.0"
 
 
 def _compact(s: str | None) -> str:
-    return re.sub(r"\s+", "", s or "").casefold()
+    return re.sub(r"\s+", "", nfc(s)).casefold()
 
 
 @rule("COMBINED_ENTITY_COUNT", V)
@@ -71,7 +72,7 @@ def no_temp_dirs(ctx: RuleContext, clause: Clause):
 
 @rule("REFERENCE_DOC_MARKED", V)
 def reference_doc_marked(ctx: RuleContext, clause: Clause):
-    marker = " ".join(ctx.profile.reference_marker.split()).casefold()
+    marker = " ".join(nfc(ctx.profile.reference_marker).split()).casefold()
     suffixed = sorted({f.value["code"] for f in ctx.facts("tree_sheet")
                        if f.value["code"] and re.search(r"\s", f.value["code"].strip())})
     for fr in ctx.facts("frame"):
@@ -83,7 +84,8 @@ def reference_doc_marked(ctx: RuleContext, clause: Clause):
             continue
         text = tb.value.get("code_text") or ""
         doc = tb.locator.document
-        if marker not in " ".join(text.split()).casefold():
+        title_texts = [text, *tb.value.get("texts", [])]  # the marker may sit in any title-block text
+        if not any(marker in " ".join(t.split()).casefold() for t in title_texts):
             yield Violation(
                 f"Tài liệu tham khảo {doc}: ô tên không ghi «{ctx.profile.reference_marker}».", [tb])
         for code in suffixed:

@@ -34,12 +34,12 @@ def _fact(kind: str, doc: str, sheet: int | None, key: str, value: dict, quality
 def extract_pdf_pages(profile) -> list[Fact]:
     root = Path(profile.root)
     facts: list[Fact] = []
-    sheet_pdfs: list[tuple[int, Path]] = []
+    sheet_pdfs: list[tuple[int, Path | None]] = []  # every discovered sheet, ascending; None = no PDF
     for n, sf in discover_sheets(profile).items():
+        sheet_pdfs.append((n, root / sf.pdf if sf.pdf else None))
         if not sf.pdf:
             continue
         path = root / sf.pdf
-        sheet_pdfs.append((n, path))
         try:
             with fitz.open(path) as doc:
                 rect = doc[0].rect
@@ -57,12 +57,12 @@ def extract_pdf_pages(profile) -> list[Fact]:
         facts.append(_fact("combined_pdf", comb.pdf, None, "combined_pdf",
                            {"pages": 0, "mismatch_pages": [], "missing": True}))
         return facts
-    sheet_pdfs.sort(key=lambda t: t[0])
+    sheet_pdfs.sort(key=lambda t: t[0])  # page k of the combined PDF belongs to the k-th sheet
     try:
         with fitz.open(cpath) as doc:
             pages = doc.page_count
         mismatch = [k for k in range(1, min(pages, len(sheet_pdfs)) + 1)
-                    if not pages_equal(cpath, k - 1, sheet_pdfs[k - 1][1], 0)]
+                    if sheet_pdfs[k - 1][1] is None or not pages_equal(cpath, k - 1, sheet_pdfs[k - 1][1], 0)]
     except Exception as e:  # unreadable combined (or sheet) PDF: report, never raise
         facts.append(_fact("combined_pdf", comb.pdf, None, "combined_pdf",
                            {"pages": 0, "mismatch_pages": [], "error": describe(e, root)},

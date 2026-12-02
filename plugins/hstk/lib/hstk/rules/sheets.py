@@ -6,6 +6,7 @@ import re
 from hstk.contracts import Clause, Fact
 from hstk.engine import RuleContext, Violation, rule
 from hstk.rules.common import sheet_facts, where
+from hstk.text import nfc
 
 V = "0.1.0"
 HEIGHT_TOL = 0.05
@@ -24,7 +25,7 @@ def _by_sheet(facts: list[Fact]) -> dict[int, Fact]:
 
 
 def _norm(s: str, drop_dash: bool = False) -> str:
-    s = re.sub(r"\s+", "", s or "").casefold()
+    s = re.sub(r"\s+", "", nfc(s)).casefold()
     return re.sub(r"[-–—]", "", s) if drop_dash else s
 
 
@@ -46,7 +47,9 @@ def fileset_complete(ctx: RuleContext, clause: Clause):
                 yield Violation(f"Tờ {n} có trong cây sản phẩm nhưng thiếu tệp {ext}.", [sf])
     if files:
         for n in sorted(set(range(1, max(files) + 1)) - set(files)):
-            yield Violation(f"Số tờ không liền từ 1: thiếu tờ {n} trong các tệp.", [])
+            near = [files[m] for m in (max((k for k in files if k < n), default=None),
+                                       min((k for k in files if k > n), default=None)) if m is not None]
+            yield Violation(f"Số tờ không liền từ 1: thiếu tờ {n} trong các tệp.", near)
     for f in ctx.facts("duplicate_sheet"):
         yield Violation(f"Tờ {f.value['sheet']} có nhiều tệp trùng số tờ: {', '.join(f.value['files'])}.", [f])
 
@@ -120,7 +123,7 @@ def sheet_ref_in_range(ctx: RuleContext, clause: Clause):
 def absent_doc_ref(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
         for pat in filter(None, ctx.profile.absent_document_patterns):
-            if re.search(pat, f.value["text"], re.IGNORECASE):
+            if re.search(nfc(pat), nfc(f.value["text"]), re.IGNORECASE):
                 yield Violation(
                     f"{where(f)}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
                     f"(chữ: «{f.value['text']}»).", [f])
@@ -129,9 +132,9 @@ def absent_doc_ref(ctx: RuleContext, clause: Clause):
 @rule("RETIRED_TERM_ABSENT", V)
 def retired_term_absent(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
-        text = f.value["text"].casefold()
+        text = nfc(f.value["text"]).casefold()
         for term in filter(None, ctx.profile.retired_terms):
-            if term.casefold() in text:
+            if nfc(term).casefold() in text:
                 yield Violation(f"{where(f)}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
 
 

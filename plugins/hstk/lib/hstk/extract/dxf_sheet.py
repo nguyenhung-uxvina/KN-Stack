@@ -11,6 +11,7 @@ from ezdxf import bbox
 
 from hstk.contracts import Fact, Locator
 from hstk.extract.errors import describe
+from hstk.text import nfc
 
 EXTRACTOR = "dxf_sheet@0.1.0"
 _LINE_TYPES = {"LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELLIPSE"}
@@ -98,8 +99,8 @@ def find_frame(profile, msp):
 
 def text_of(e) -> tuple[str, float, Any]:
     if e.dxftype() == "MTEXT":
-        return e.plain_text(), float(e.dxf.char_height), e.dxf.insert
-    return e.dxf.text, float(e.dxf.height), e.dxf.insert
+        return nfc(e.plain_text()), float(e.dxf.char_height), e.dxf.insert
+    return nfc(e.dxf.text), float(e.dxf.height), e.dxf.insert
 
 
 def in_title_block(profile, pt, extmin, extmax) -> bool:
@@ -181,7 +182,9 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
         sheet_no, sheet_total = int(ints[0][0]), int(ints[1][0])
     facts.append(_fact("title_block", doc_id, sheet, "title_block", {
         "code": code, "code_text": code_text, "name": name, "sheet_no": sheet_no, "sheet_total": sheet_total,
-        "name_height_mm": name_h}, unit="mm"))
+        "name_height_mm": name_h,
+        "texts": [" ".join(t[0].split()) for t in sorted(tb_texts, key=lambda t: (-t[2].y, t[2].x))]},
+        unit="mm"))
 
     listed = {ls.layer for ls in profile.line_styles}
     header_scale = float(doc.header.get("$LTSCALE", 1.0) or 1.0)

@@ -46,3 +46,12 @@ def test_skill_text_corrections():
     assert "init --force" in audit and "''" in audit and ";$env:PYTHONPATH" in audit
     assert "14/01/2026" in init and "khoản 2 Điều 63" in init
     assert "setup.sh --install" not in readme and "3.12" in readme and "3.11" not in readme
+
+
+def test_skill_text_final_review_wording():
+    audit = (SKILLS / "hstk-audit" / "SKILL.md").read_text(encoding="utf-8")
+    init = (SKILLS / "hstk-init" / "SKILL.md").read_text(encoding="utf-8")
+    changelog = (SKILLS.parent / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "ba con số" not in changelog
+    assert "JSONL" in audit and "handle" in audit and "(tờ, tệp, handle)" not in audit
+    assert "*.json" in init and "HSTK_PACK_DIR" in init

@@ -266,3 +266,11 @@ def test_describe_strips_root_and_temp_names(tmp_path):
     text = describe(exc, tmp_path)
     assert str(tmp_path) not in text and "hstk_oda_" not in text and "Temp" not in text
     assert text.startswith("OSError: ") and "a.dxf" in text and "b.dwg" in text
+
+
+def test_combined_pdf_compared_by_sheet_number(tmp_path):
+    """A sheet without a PDF makes its own combined page a mismatch and does not shift later pages."""
+    profile = make_fake_dossier(tmp_path, n_sheets=4)
+    (tmp_path / "ban_ve" / "pdf" / "02_cum_2.pdf").unlink()
+    cp = next(f for f in extract_pdf_pages(profile) if f.kind == "combined_pdf")
+    assert cp.value["pages"] == 4 and cp.value["mismatch_pages"] == [2]

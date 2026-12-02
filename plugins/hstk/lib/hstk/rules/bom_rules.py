@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from hstk.contracts import Clause, Fact
 from hstk.engine import RuleContext, Violation, rule
+from hstk.text import nfc
 
 V = "0.1.0"
 
 
 def _norm(s: str) -> str:
-    return " ".join(s.split())
+    return " ".join(nfc(s).split())
 
 
 def _take(cells: list[str], pred) -> bool:

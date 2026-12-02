@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from audit_helpers import REPO_PACKS, audit_fake, approved_pack_dir
+from audit_helpers import PACK_NAMES, REPO_PACKS, audit_fake, approved_pack_dir
 from fake_dossier import make_fake_dossier
 
 from hstk.contracts import Clause, Finding, Locator, Result, SafeState, Severity
 from hstk.engine import AuditResult
 from hstk.report import counts, render_markdown, write_run
-from hstk.rulepack import load_active, load_packs
+from hstk.rulepack import load_packs
 from hstk.waivers import add_waiver, apply_waivers, load_waivers
 
 
 def _packs(pack_dir=REPO_PACKS):
-    return load_packs(pack_dir, load_active(pack_dir))
+    return load_packs(pack_dir, PACK_NAMES)
 
 
 def _fails(result):
@@ -56,7 +56,7 @@ def test_waiver_for_unknown_finding_kept_but_reported(tmp_path):
     assert len(waivers) == 1
 
 
-def test_counts_three_numbers(tmp_path):
+def test_counts_machine_human_and_pending(tmp_path):
     result = audit_fake(tmp_path, retired_term=2)  # all clauses approved in memory
     packs = _packs(approved_pack_dir(tmp_path / "ap"))
     c = counts(result, packs, "T")
@@ -120,3 +120,10 @@ def test_table_sorted_by_severity_then_sheet(tmp_path):
     md = render_markdown(profile, AuditResult(fs, [], [], 4), "r", _packs(), [])
     pos = [md.index(f"| id{i} |") for i in range(4)]
     assert pos == sorted(pos)
+
+
+def test_summary_label_names_broken_rules():
+    from hstk.report import Counts, summary_lines
+
+    line = summary_lines(Counts(0, 0, 0, 2, 0))[0]
+    assert "Điều khoản chưa có luật hoặc luật lỗi: 2" in line

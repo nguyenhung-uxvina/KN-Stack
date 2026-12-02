@@ -352,3 +352,18 @@ def test_reference_facts_flagged_and_unique(tmp_path):
     assert all(f.locator.sheet is None and f.value.get("reference") is True for f in ref)
     assert len({f.fact_id for f in facts}) == len(facts)
     assert not any(f.value.get("reference") for f in facts if f.locator.document.startswith("ban_ve/"))
+
+
+def test_reference_marker_in_any_title_block_text(tmp_path):
+    def mutate(profile):
+        path = Path(profile.root) / "tham_khao" / "01_tk.dxf"
+        doc = ezdxf.readfile(str(path))
+        for e in doc.modelspace().query("MTEXT"):
+            if "Tài liệu tham khảo" in e.plain_text() and "BS" in e.plain_text():
+                e.text = "99.XX-00.00.00 BS"
+        doc.modelspace().add_mtext("Tài liệu tham khảo — không thuộc bộ bản vẽ",
+                                   dxfattribs={"char_height": 50, "insert": (4600, 200)})
+        doc.saveas(str(path))
+
+    assert audit_fake(tmp_path, mutate=mutate).findings == []
+

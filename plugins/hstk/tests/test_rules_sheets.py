@@ -354,3 +354,36 @@ def test_dossier_without_cross_references_is_valid_not_missing_evidence(tmp_path
     res = audit_fake(tmp_path, mutate=strip_notes)
     assert res.findings == []
     assert res.clauses_run == 16
+
+
+def test_fileset_gap_finding_has_locator(tmp_path):
+    res = audit_fake(tmp_path, mutate=_delete_sheet2)
+    f = next(f for f in res.findings if "không liền từ 1" in f.message)
+    assert sorted(loc.sheet for loc in f.locators) == [1, 3]  # the neighbouring sheet files
+
+
+def _nfd(s):
+    import unicodedata
+
+    return unicodedata.normalize("NFD", s)
+
+
+def test_retired_term_matches_across_unicode_forms(tmp_path):
+    import unicodedata
+
+    nfc = unicodedata.normalize("NFC", "cụm cũ")
+    assert nfc != _nfd(nfc)
+
+    def term_decomposed(profile):  # text composed (NFC), profile term decomposed (NFD)
+        profile.retired_terms = [_nfd(nfc)]
+        _add_note(profile, f"Ghi chú: {nfc}")
+
+    res = audit_fake(tmp_path / "a", mutate=term_decomposed)
+    assert any("RETIRED_TERM_ABSENT" in f.clause_id and f.locators[0].sheet == 1 for f in res.findings)
+
+    def text_decomposed(profile):  # text decomposed in the DXF, profile term composed
+        profile.retired_terms = [nfc]
+        _add_note(profile, f"Ghi chú: {_nfd(nfc)}")
+
+    res = audit_fake(tmp_path / "b", mutate=text_decomposed)
+    assert any("RETIRED_TERM_ABSENT" in f.clause_id and f.locators[0].sheet == 1 for f in res.findings)

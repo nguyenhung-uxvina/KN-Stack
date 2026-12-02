@@ -27,10 +27,10 @@ $env:PYTHONPATH = (Join-Path $kn "plugins/hstk/lib") + $(if ($env:PYTHONPATH) { 
    Thêm `--run-id <tên>` nếu CEO muốn đặt tên lần chạy. Nếu lệnh báo bản khai khuôn chưa đạt, dừng và chuyển sang `hstk-init`. Nếu lệnh báo thư mục hồ sơ khác giá trị `root` trong `ho_so.json`, dừng và hỏi CEO (có thể đề xuất `python -m hstk init --force "<thư mục hồ sơ>"`); không tự sửa tay `root`.
 2. **Nếu đầu ra mở đầu bằng biểu ngữ «CHƯA CÓ LUẬT NÀO CHẠY»:** dừng. Báo CEO các luật chưa được duyệt nên không điều khoản nào chạy. Duyệt luật là cửa của CEO; skill này không bao giờ sửa `approval_status`.
 3. Ngược lại, đọc báo cáo `_hstk/bao_cao/AUDIT_<run-id>.md` (đường dẫn in ở dòng «Báo cáo:») và trình CEO:
-   - dòng tổng như lệnh in ra, nguyên văn: dòng này mang sáu con số (phát hiện của luật máy, mục kiểm có người còn mở, điều khoản chưa có luật, thiếu dữ kiện, luật máy chưa duyệt, mục kiểm có người chưa duyệt);
+   - dòng tổng như lệnh in ra, nguyên văn: dòng này mang sáu con số (phát hiện của luật máy, mục kiểm có người còn mở, điều khoản chưa có luật hoặc luật lỗi, thiếu dữ kiện, luật máy chưa duyệt, mục kiểm có người chưa duyệt);
    - nếu lệnh in thêm ghi chú «n luật máy chưa được duyệt nên chưa chạy», chuyển ghi chú đó cho CEO nguyên văn;
    - nếu không điều khoản nào chạy thì nói rõ; 0 phát hiện không có nghĩa là đạt;
-   - các phát hiện theo mức nghiêm trọng, mỗi phát hiện kèm vị trí (tờ, tệp, handle) và mã phát hiện;
+   - các phát hiện theo mức nghiêm trọng, mỗi phát hiện kèm vị trí (bảng trong báo cáo ghi tờ và tài liệu; handle của thực thể nằm trong tệp JSONL `_hstk/phat_hien/<run-id>.jsonl`, trường `locators`) và mã phát hiện;
    - phần đã «giữ nguyên» và lý do của CEO;
    - rõ ràng: mục kiểm cần người (`HUMAN_*`) chưa có ai kiểm, và các điều khoản chưa có luật máy chạy.
 4. Với từng phát hiện CEO quyết «giữ nguyên», ghi quyết định bằng lời của CEO, nguyên văn:
