@@ -3,10 +3,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from audit_helpers import approved_pack_dir
 from fake_dossier import make_fake_dossier
 
@@ -59,16 +61,132 @@ def test_cli_unknown_folder(tmp_path, capsys):
     assert capsys.readouterr().out.strip()
 
 
+BANNER = ("CHƯA CÓ LUẬT NÀO CHẠY — 17 luật máy và 17 mục kiểm có người chưa được duyệt. "
+          "Kết quả dưới đây không nói lên hồ sơ đạt hay không.")
+PARTIAL = "1 luật máy chưa được duyệt nên chưa chạy; 1 mục kiểm có người chưa được duyệt"
+
+
 def test_cli_pending_clauses_visible(tmp_path, monkeypatch, capsys):
     root = tmp_path / "d"
     make_fake_dossier(root, retired_term=2)
     monkeypatch.delenv("HSTK_PACK_DIR", raising=False)
     assert main(["audit", str(root), "--run-id", "p"]) == 0
     out = capsys.readouterr().out
-    assert "17 luật máy chưa được duyệt nên chưa chạy" in out
+    assert out.splitlines()[0] == BANNER
     assert "Phát hiện của luật máy: 0" in out
     rep = (root / "_hstk" / "bao_cao" / "AUDIT_p.md").read_text(encoding="utf-8")
-    assert "17 luật máy chưa được duyệt nên chưa chạy" in rep
+    lines = rep.splitlines()
+    assert lines[0].startswith("# ")
+    assert f"**{BANNER}**" in "\n".join(lines[1:4])
+
+
+def _pack_with_pending(tmp_path, kinds):
+    d = approved_pack_dir(tmp_path)
+    f = d / "NOI_BO_WX.json"
+    data = json.loads(f.read_text(encoding="utf-8"))
+    for kind in kinds:
+        next(c for c in data["clauses"] if c["check_kind"] == kind)["approval_status"] = "PENDING"
+    f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return d
+
+
+def test_cli_partial_pending_note_no_banner(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root, retired_term=2)
+    monkeypatch.setenv("HSTK_PACK_DIR", str(_pack_with_pending(tmp_path, ["MACHINE", "HUMAN"])))
+    assert main(["audit", str(root), "--run-id", "q"]) == 0
+    out = capsys.readouterr().out
+    assert "CHƯA CÓ LUẬT NÀO CHẠY" not in out
+    assert PARTIAL in out
+    assert PARTIAL in (root / "_hstk" / "bao_cao" / "AUDIT_q.md").read_text(encoding="utf-8")
+
+
+def _listing(*roots: Path) -> list[list[str]]:
+    return [sorted(p.relative_to(r).as_posix() for p in r.rglob("*")) for r in roots]
+
+
+def test_cli_root_mismatch_refused(tmp_path, monkeypatch, capsys):
+    a, b = tmp_path / "a", tmp_path / "b"
+    make_fake_dossier(a)
+    shutil.copytree(a, b)  # b/_hstk/ho_so.json still says root = a
+    _approved(tmp_path, monkeypatch)
+    before = _listing(a, b)
+    assert main(["audit", str(b), "--run-id", "m"]) == 2
+    out = capsys.readouterr().out
+    assert str(a.resolve()) in out and str(b.resolve()) in out and "init --force" in out
+    assert _listing(a, b) == before
+
+
+def test_cli_missing_profile(tmp_path, capsys):
+    (tmp_path / "d").mkdir()
+    assert main(["audit", str(tmp_path / "d")]) == 2
+    out = capsys.readouterr().out
+    assert "ho_so.json" in out and "init" in out
+    assert "WinError" not in out and "No such" not in out
+
+
+def test_cli_invalid_profile_json(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    (root / "_hstk" / "ho_so.json").write_text('{"product_name": 1}', encoding="utf-8")
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", "x"]) == 2
+    assert "ho_so.json" in capsys.readouterr().out
+    assert not (root / "_hstk" / "du_kien").exists()
+
+
+@pytest.mark.parametrize("content", ["{không phải json", '[{"finding_id": 1}]', '{"a": 1}'])
+def test_cli_corrupt_waiver_file(tmp_path, monkeypatch, capsys, content):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    (root / "_hstk" / "phat_hien").mkdir(parents=True, exist_ok=True)
+    (root / "_hstk" / "phat_hien" / "giu_nguyen.json").write_text(content, encoding="utf-8")
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", "x"]) == 2
+    assert "giu_nguyen.json" in capsys.readouterr().out
+    assert not (root / "_hstk" / "du_kien").exists()
+    assert main(["waive", str(root), "abc", "--reason", "r"]) == 2
+
+
+def test_cli_corrupt_pack(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    d = approved_pack_dir(tmp_path)
+    (d / "NOI_BO_WX.json").write_text('{"pack_id": 5}', encoding="utf-8")
+    monkeypatch.setenv("HSTK_PACK_DIR", str(d))
+    assert main(["audit", str(root), "--run-id", "x"]) == 2
+    assert "NOI_BO_WX.json" in capsys.readouterr().out
+    assert not (root / "_hstk" / "du_kien").exists()
+
+
+@pytest.mark.parametrize("bad", ["a/b", "a\\b", "a:b", " x", "x ", ".x", "x.", "a\x01b", ""])
+def test_cli_rejects_bad_run_id(tmp_path, monkeypatch, bad):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", bad]) == 2
+    assert not (root / "_hstk" / "du_kien").exists()
+    assert not (root / "_hstk" / "bao_cao").exists()
+
+
+def test_waive_rejects_blank(tmp_path):
+    root = tmp_path / "d"
+    make_fake_dossier(root)
+    assert main(["waive", str(root), "  ", "--reason", "r"]) == 2
+    assert main(["waive", str(root), "abc", "--reason", "  "]) == 2
+    assert not (root / "_hstk" / "phat_hien" / "giu_nguyen.json").exists()
+
+
+def test_cli_outputs_use_lf_newlines(tmp_path, monkeypatch):
+    root = tmp_path / "d"
+    make_fake_dossier(root, retired_term=2)
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", "n"]) == 0
+    assert main(["waive", str(root), "abc", "--reason", "r"]) == 0
+    h = root / "_hstk"
+    for f in (h / "du_kien" / "n.jsonl", h / "phat_hien" / "n.jsonl",
+              h / "bao_cao" / "AUDIT_n.md", h / "phat_hien" / "giu_nguyen.json"):
+        assert b"\r\n" not in f.read_bytes(), f.name
 
 
 def test_cli_vietnamese_path_and_cp1252_console(tmp_path):

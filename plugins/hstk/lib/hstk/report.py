@@ -22,6 +22,7 @@ class Counts:
     unruled: int
     need_evidence: int
     pending_machine: int = 0
+    pending_human: int = 0
 
 
 def counts(result: AuditResult, packs: list[RulePack], mark: str) -> Counts:
@@ -29,31 +30,59 @@ def counts(result: AuditResult, packs: list[RulePack], mark: str) -> Counts:
     unruled_ids = {c.clause_id for c in result.unruled}
     crashed = [f for f in result.findings
                if f.state == SafeState.NEEDS_RULE_REVIEW and f.clause_id not in unruled_ids]
-    pending = sum(
-        1 for p in packs for c in p.clauses
-        if c.check_kind == CheckKind.MACHINE and c.approval_status != ApprovalStatus.APPROVED
-        and mark in c.applies_to_marks
-    )
+    def pending(kind: CheckKind) -> int:
+        return sum(1 for p in packs for c in p.clauses
+                   if c.check_kind == kind and c.approval_status != ApprovalStatus.APPROVED
+                   and mark in c.applies_to_marks)
+
     return Counts(
         machine_open=sum(1 for f in fails if not f.waived),
         machine_waived=sum(1 for f in fails if f.waived),
         human_open=len(result.human_items),
         unruled=len(result.unruled) + len(crashed),
         need_evidence=sum(1 for f in result.findings if f.state == SafeState.NEEDS_EVIDENCE),
-        pending_machine=pending,
+        pending_machine=pending(CheckKind.MACHINE),
+        pending_human=pending(CheckKind.HUMAN),
     )
 
 
 def summary_lines(c: Counts) -> list[str]:
-    lines = [
+    return [
         f"Phát hiện của luật máy: {c.machine_open + c.machine_waived} (đã giữ nguyên: {c.machine_waived})"
         f" · Mục kiểm có người còn mở: {c.human_open}"
         f" · Điều khoản chưa có luật: {c.unruled}"
         f" · Thiếu dữ kiện: {c.need_evidence}"
+        f" · Luật máy chưa duyệt: {c.pending_machine}"
+        f" · Mục kiểm có người chưa duyệt: {c.pending_human}"
     ]
-    if c.pending_machine:
-        lines.append(f"{c.pending_machine} luật máy chưa được duyệt nên chưa chạy.")
-    return lines
+
+
+def banner(c: Counts, clauses_run: int) -> str | None:
+    if clauses_run == 0 and c.pending_machine > 0:
+        return (f"CHƯA CÓ LUẬT NÀO CHẠY — {c.pending_machine} luật máy và {c.pending_human} mục kiểm có người "
+                "chưa được duyệt. Kết quả dưới đây không nói lên hồ sơ đạt hay không.")
+    return None
+
+
+def pending_note(c: Counts, clauses_run: int) -> str | None:
+    if banner(c, clauses_run) or not (c.pending_machine or c.pending_human):
+        return None
+    return (f"{c.pending_machine} luật máy chưa được duyệt nên chưa chạy; "
+            f"{c.pending_human} mục kiểm có người chưa được duyệt")
+
+
+def status_lines(c: Counts, clauses_run: int) -> list[str]:
+    """What the CLI prints: banner (if any), totals line, partial-pending note (if any)."""
+    b, n = banner(c, clauses_run), pending_note(c, clauses_run)
+    return [*([b] if b else []), *summary_lines(c), *([n] if n else [])]
+
+
+def validate_run_id(run_id: str) -> None:
+    bad = (not run_id or any(ch in '/\\:*?"<>|' or ord(ch) < 32 for ch in run_id)
+           or run_id != run_id.strip() or run_id[0] == "." or run_id[-1] == ".")
+    if bad:
+        raise ValueError(f"Mã lần chạy không hợp lệ: {run_id!r} (không rỗng, không chứa / \\ : * ? \" < > |, "
+                         "không có ký tự điều khiển, không bắt đầu hoặc kết thúc bằng dấu chấm hay khoảng trắng).")
 
 
 def _where(f: Finding) -> str:
@@ -85,7 +114,8 @@ def _table(findings: list[Finding]) -> list[str]:
 def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
                     packs: list[RulePack], waivers: list[Waiver]) -> str:
     c = counts(result, packs, profile.mark)
-    out = [f"# Báo cáo rà soát hồ sơ — {run_id}", "",
+    ban = banner(c, result.clauses_run)
+    out = [f"# Báo cáo rà soát hồ sơ — {run_id}", "", *([f"**{ban}**", ""] if ban else []),
            "| Mục | Giá trị |", "|---|---|",
            f"| Sản phẩm | {_cell(profile.product_name)} |",
            f"| Dấu | {profile.mark} |",
@@ -95,7 +125,10 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
         machine = [x for x in p.clauses if x.check_kind == CheckKind.MACHINE]
         ok = sum(1 for x in machine if x.approval_status == ApprovalStatus.APPROVED)
         out.append(f"| Gói luật | {p.pack_id} edition {p.edition} (luật máy đã duyệt {ok}/{len(machine)}) |")
-    out += ["", *summary_lines(c), ""]
+    out += ["", *summary_lines(c)]
+    if (n := pending_note(c, result.clauses_run)):
+        out += ["", n]
+    out.append("")
 
     fails = [f for f in result.findings if f.result == Result.FAIL]
     open_fails = [f for f in fails if not f.waived]
@@ -117,9 +150,10 @@ def render_markdown(profile: DossierProfile, result: AuditResult, run_id: str,
             f" ({by_id[f.finding_id].decided_by}, {by_id[f.finding_id].decided_on})"
             for f in sorted(waived, key=_sort_key)] or ["Không có."]
 
-    known = {f.finding_id for f in result.findings}
+    known = {f.finding_id for f in fails}
     stale = [w for w in waivers if w.finding_id not in known]
-    out += ["", "## Quyết định không còn khớp phát hiện nào", ""]
+    out += ["", "## Quyết định không áp dụng được", "",
+            "Quyết định không còn khớp phát hiện nào, hoặc khớp phát hiện không phải lỗi:", ""]
     out += [f"- {w.finding_id}: {w.reason} ({w.decided_by}, {w.decided_on})" for w in stale] or ["Không có."]
     return "\n".join(out) + "\n"
 
@@ -130,6 +164,7 @@ def _jsonl(rows: list[dict]) -> str:
 
 def write_run(profile: DossierProfile, facts: list[Fact], result: AuditResult, run_id: str,
               packs: list[RulePack], waivers: list[Waiver]) -> dict[str, Path]:
+    validate_run_id(run_id)
     base = Path(profile.root) / PROFILE_DIR
     paths = {
         "facts": base / "du_kien" / f"{run_id}.jsonl",
@@ -140,9 +175,9 @@ def write_run(profile: DossierProfile, facts: list[Fact], result: AuditResult, r
         p.parent.mkdir(parents=True, exist_ok=True)
     paths["facts"].write_text(
         _jsonl([f.model_dump(mode="json") for f in sorted(facts, key=lambda f: f.fact_id)]),
-        encoding="utf-8")
+        encoding="utf-8", newline="\n")
     paths["findings"].write_text(
-        _jsonl([f.model_dump(mode="json") for f in result.findings]), encoding="utf-8")
+        _jsonl([f.model_dump(mode="json") for f in result.findings]), encoding="utf-8", newline="\n")
     paths["report"].write_text(render_markdown(profile, result, run_id, packs, waivers),
-                               encoding="utf-8")
+                               encoding="utf-8", newline="\n")
     return paths

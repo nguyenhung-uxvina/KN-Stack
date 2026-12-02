@@ -3,6 +3,8 @@ from __future__ import annotations
 from audit_helpers import REPO_PACKS, audit_fake, approved_pack_dir
 from fake_dossier import make_fake_dossier
 
+from hstk.contracts import Clause, Finding, Locator, Result, SafeState, Severity
+from hstk.engine import AuditResult
 from hstk.report import counts, render_markdown, write_run
 from hstk.rulepack import load_active, load_packs
 from hstk.waivers import add_waiver, apply_waivers, load_waivers
@@ -62,7 +64,9 @@ def test_counts_three_numbers(tmp_path):
     assert c.human_open == 17 == len(result.human_items)
     assert c.pending_machine == 0
     # repo packs are PENDING: all 17 machine clauses reported as not yet run
-    assert counts(result, _packs(), "T").pending_machine == 17
+    pending = counts(result, _packs(), "T")
+    assert pending.pending_machine == 17 and pending.pending_human == 17
+    assert c.pending_human == 0
 
 
 def test_write_run_paths(tmp_path):
@@ -73,3 +77,46 @@ def test_write_run_paths(tmp_path):
     assert paths["report"].name == "AUDIT_r1.md"
     assert paths["findings"].parent.name == "phat_hien"
     assert paths["facts"].parent.name == "du_kien"
+
+
+def _f(fid, sev=Severity.MAJOR, sheet=1, result=Result.FAIL, state=SafeState.NEEDS_HUMAN_RELEASE,
+       clause="C:X"):
+    return Finding(finding_id=fid, clause_id=clause, rule_id=None, rule_version=None, result=result,
+                   severity=sev, state=state, message=f"msg {fid}", fact_ids=[],
+                   locators=[Locator(document="d.dxf", sheet=sheet)], created_by="t")
+
+
+def test_waiver_applies_only_to_fail_findings(tmp_path):
+    fail = _f("aaaa00000001")
+    indet = _f("bbbb00000002", result=Result.INDETERMINATE, state=SafeState.NEEDS_EVIDENCE)
+    add_waiver(tmp_path, "aaaa00000001", "ok")
+    add_waiver(tmp_path, "bbbb00000002", "sai chỗ")
+    waivers = load_waivers(tmp_path)
+    out = apply_waivers([fail, indet], waivers)
+    assert out[0].waived is True and out[1].waived is False
+    profile = make_fake_dossier(tmp_path / "p")
+    md = render_markdown(profile, AuditResult(out, [], [], 1), "r", _packs(), waivers)
+    tail = md.split("## Quyết định không áp dụng được")[1]
+    assert "bbbb00000002" in tail and "aaaa00000001" not in tail
+    assert "Quyết định không còn khớp phát hiện nào" in tail
+
+
+def test_counts_need_evidence_and_crashed_rule():
+    ev = _f("e1", result=Result.INDETERMINATE, state=SafeState.NEEDS_EVIDENCE, clause="C:E")
+    crashed = _f("e2", result=Result.INDETERMINATE, state=SafeState.NEEDS_RULE_REVIEW, clause="C:CRASH")
+    unr_f = _f("e3", result=Result.INDETERMINATE, state=SafeState.NEEDS_RULE_REVIEW, clause="C:U")
+    unruled = Clause.model_validate(
+        {**_packs()[0].clauses[0].model_dump(mode="json"), "clause_id": "C:U", "rule_id": "khong_co"})
+    c = counts(AuditResult([ev, crashed, unr_f], [], [unruled], 1), _packs(), "T")
+    assert c.need_evidence == 1
+    assert c.unruled == 2  # one unruled clause + one crashed rule, no double count
+    assert c.machine_open == 0
+
+
+def test_table_sorted_by_severity_then_sheet(tmp_path):
+    fs = [_f("id3", Severity.MINOR, 1), _f("id2", Severity.MAJOR, 5), _f("id1", Severity.MAJOR, 2),
+          _f("id0", Severity.BLOCKER, 9)]
+    profile = make_fake_dossier(tmp_path)
+    md = render_markdown(profile, AuditResult(fs, [], [], 4), "r", _packs(), [])
+    pos = [md.index(f"| id{i} |") for i in range(4)]
+    assert pos == sorted(pos)
