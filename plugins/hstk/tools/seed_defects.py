@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import ezdxf  # noqa: E402
 import pymupdf as fitz  # noqa: E402
 
-from hstk.extract.dxf_sheet import _find_frame, _in_title_block, _text_of  # noqa: E402
+from hstk.extract.dxf_sheet import find_frame, in_title_block, text_of  # noqa: E402
 from hstk.extract.inventory import discover_sheets  # noqa: E402
 from hstk.profile import PROFILE_DIR, DossierProfile, load_profile, save_profile  # noqa: E402
 from hstk.render import render_sheet_pdf  # noqa: E402
@@ -29,15 +29,24 @@ def _exp(rule: str, sheet: int | None = None, document: str | None = None) -> di
     return {"clause_id": _PREFIX + rule, "sheet": sheet, "document": document}
 
 
+def _under(profile: DossierProfile, rel: str) -> Path:
+    """Path of rel inside the seeded dossier; anything resolving outside it is refused."""
+    base = Path(profile.root).resolve()
+    path = (base / rel).resolve()
+    if base != path and base not in path.parents:
+        raise ValueError(f"đường dẫn {rel!r} nằm ngoài thư mục đích")
+    return path
+
+
 def _sheet_dxf(profile: DossierProfile, n: int) -> Path:
     sf = discover_sheets(profile).get(n)
     if sf is None or not sf.dxf:
         raise ValueError(f"không có DXF cho tờ {n}")
-    return Path(profile.root) / sf.dxf
+    return _under(profile, sf.dxf)
 
 
 def _frame(profile: DossierProfile, doc) -> tuple:
-    frame, _ = _find_frame(profile, doc.modelspace())
+    frame, _ = find_frame(profile, doc.modelspace())
     if frame is None:
         raise ValueError("không đọc được khung in của tờ")
     return frame  # (extmin, extmax, paper, upm)
@@ -62,14 +71,14 @@ def _add_note(profile: DossierProfile, n: int, text: str) -> None:
     w, h = extmax.x - extmin.x, extmax.y - extmin.y
     x = extmin.x + 0.1 * w
     taken = sum(1 for e in doc.modelspace().query("MTEXT TEXT")
-                if abs(_text_of(e)[2].x - x) < 1e-6 and (_text_of(e)[2].y - extmin.y) / h > 0.9)
+                if abs(text_of(e)[2].x - x) < 1e-6 and (text_of(e)[2].y - extmin.y) / h > 0.9)
     pos = (x, extmin.y + (0.97 - 0.012 * taken) * h)
     attribs = {"char_height": profile.text_heights.note * upm, "insert": pos}
     doc.modelspace().add_mtext(text, dxfattribs=attribs)
     doc.saveas(path)
     comb = profile.combined
     if comb is not None:
-        cpath = Path(profile.root) / comb.dxf
+        cpath = _under(profile, comb.dxf)
         cdoc = ezdxf.readfile(str(cpath))
         ox, oy = comb.origin(n)
         cdoc.modelspace().add_mtext(text, dxfattribs={**attribs, "insert": (pos[0] + ox, pos[1] + oy)})
@@ -87,10 +96,10 @@ def _wrong_pdf_size(profile, item):
     sf = discover_sheets(profile)[n]
     if not sf.pdf:
         raise ValueError(f"không có PDF cho tờ {n}")
-    render_sheet_pdf(path, Path(profile.root) / sf.pdf, (w, h), landscape=w > h)
+    render_sheet_pdf(path, _under(profile, sf.pdf), (w, h), landscape=w > h)
     out = [_exp("PDF_SIZE_MATCH_FRAME", n)]
     if profile.combined is not None:
-        out.append(_exp("COMBINED_PDF_MATCH"))
+        out.append(_exp("COMBINED_PDF_MATCH", None, profile.combined.pdf))
     return out
 
 
@@ -101,8 +110,8 @@ def _retired_term(profile, item):
     extmin, extmax, _, upm = _frame(profile, doc)
     best = None
     for e in doc.modelspace().query("MTEXT TEXT"):
-        _, height, pt = _text_of(e)
-        if _in_title_block(profile, pt, extmin, extmax) and (best is None or height > best[0]):
+        _, height, pt = text_of(e)
+        if in_title_block(profile, pt, extmin, extmax) and (best is None or height > best[0]):
             best = (height, e)
     if best is None:
         raise ValueError("không thấy chữ trong ô tên")
@@ -145,9 +154,9 @@ def _bom_cell(profile, item):
     doc = ezdxf.readfile(str(path))
     first = doc.entitydb.get(rows[0].locator.handle)
     upm = _frame(profile, doc)[3]
-    row_y = _text_of(first)[2].y
+    row_y = text_of(first)[2].y
     for e in doc.modelspace().query("MTEXT TEXT"):
-        plain, _, pt = _text_of(e)
+        plain, _, pt = text_of(e)
         if " ".join(plain.split()) == old and abs(pt.y - row_y) < upm:
             _set_text(e, new)
             doc.saveas(path)
@@ -161,20 +170,20 @@ def _combined_extra_entity(profile, item):
         raise ValueError("hồ sơ không có bộ gộp")
     n = item["sheet"]
     _sheet_dxf(profile, n)
-    cpath = Path(profile.root) / comb.dxf
+    cpath = _under(profile, comb.dxf)
     doc = ezdxf.readfile(str(cpath))
     ox, oy = comb.origin(n)
     y = oy - comb.cell_y_margin + 0.5 * comb.cell_dy
     doc.modelspace().add_line((ox + 0.1 * comb.cell_dx, y), (ox + 0.2 * comb.cell_dx, y))
     doc.saveas(cpath)
-    return [_exp("COMBINED_ENTITY_COUNT", n)]
+    return [_exp("COMBINED_ENTITY_COUNT", n, comb.dxf)]
 
 
 def _combined_pdf_drop_page(profile, item):
     comb = profile.combined
     if comb is None:
         raise ValueError("hồ sơ không có bộ gộp")
-    path = Path(profile.root) / comb.pdf
+    path = _under(profile, comb.pdf)
     tmp = path.with_name(path.name + ".tmp")
     with fitz.open(path) as doc:
         if not 1 <= item["page"] <= doc.page_count:
@@ -182,27 +191,32 @@ def _combined_pdf_drop_page(profile, item):
         doc.delete_page(item["page"] - 1)
         doc.save(tmp)
     tmp.replace(path)
-    return [_exp("COMBINED_PDF_MATCH")]
+    return [_exp("COMBINED_PDF_MATCH", None, comb.pdf)]
 
 
 def _reference_unmarked(profile, item):
     rel = item["file"]
-    path = Path(profile.root) / rel
+    path = _under(profile, rel)
     if not path.is_file():
         raise ValueError(f"không có tệp tham khảo {rel}")
     marker = re.escape(profile.reference_marker)
+    code_re = re.compile(profile.code_regex)
     doc = ezdxf.readfile(str(path))
+    extmin, extmax, _, _ = _frame(profile, doc)
     changed = False
     for e in doc.modelspace().query("MTEXT TEXT"):
+        plain, _, pt = text_of(e)
+        if not (in_title_block(profile, pt, extmin, extmax) and code_re.search(plain)):
+            continue  # only the code text of the title block carries the marker
         raw = _raw_text(e)
         new = re.sub(marker, "", re.sub(rf"\s*\(\s*{marker}\s*\)", "", raw))
         if new != raw:
             _set_text(e, new)
             changed = True
     if not changed:
-        raise ValueError(f"tệp {rel} không có dấu «{profile.reference_marker}»")
+        raise ValueError(f"tệp {rel} không có dấu «{profile.reference_marker}» ở ký hiệu trong ô tên")
     doc.saveas(path)
-    return [_exp("REFERENCE_DOC_MARKED", None, rel)]
+    return [_exp("REFERENCE_DOC_MARKED", None, path.relative_to(Path(profile.root).resolve()).as_posix())]
 
 
 HANDLERS = {
@@ -219,8 +233,10 @@ def seed(src_root: Path, dst_root: Path, spec: list[dict]) -> list[dict]:
         raise FileExistsError(f"Thư mục đích đã có: {dst}")
     if src == dst or src in dst.parents:
         raise ValueError("Thư mục đích không được nằm trong thư mục nguồn.")
-    shutil.copytree(src, dst)
     try:
+        shutil.copytree(src, dst)
+        for d in ("phat_hien", "du_kien", "bao_cao"):  # carried-over results and waivers must not hide seeded findings
+            shutil.rmtree(dst / PROFILE_DIR / d, ignore_errors=True)
         profile = load_profile(dst)
         profile.root = str(dst)
         save_profile(profile)
@@ -231,16 +247,19 @@ def seed(src_root: Path, dst_root: Path, spec: list[dict]) -> list[dict]:
                 raise ValueError(f"loại lỗi không biết: {item.get('type')!r}")
             try:
                 expected = handler(profile, item)
-            except ValueError as exc:
-                raise ValueError(f"{item.get('type')} {item}: {exc}") from None
-            except (KeyError, OSError) as exc:
-                raise ValueError(f"{item.get('type')} {item}: thiếu tham số hoặc không đọc được tệp ({exc})") from None
+            except Exception as exc:
+                raise ValueError(f"{item.get('type')} {item}: {' '.join(str(exc).split())[:300]}") from exc
             result.append({"defect": item, "expected": expected})
         (dst / PROFILE_DIR / EXPECTED_FILE).write_text(
             json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return result
-    except BaseException:
-        shutil.rmtree(dst, ignore_errors=True)
+    except BaseException as exc:
+        try:
+            shutil.rmtree(dst)
+        except OSError as rm_exc:
+            raise ValueError(f"{exc} — và không xoá được thư mục đích {dst}: {rm_exc}") from exc
+        if dst.exists():
+            raise ValueError(f"{exc} — và không xoá hết được thư mục đích {dst}") from exc
         raise
 
 

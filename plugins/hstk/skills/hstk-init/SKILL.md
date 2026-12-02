@@ -21,7 +21,7 @@ Giải thích từng trường: `hstk-shared/references/khuon-ho-so.md`.
 
 ```powershell
 $kn = if ($env:KNSTACK_DIR) { $env:KNSTACK_DIR } else { "<thư mục gốc kho chứa skill>" }
-$env:PYTHONPATH = Join-Path $kn "plugins/hstk/lib"
+$env:PYTHONPATH = (Join-Path $kn "plugins/hstk/lib") + $(if ($env:PYTHONPATH) { ";$env:PYTHONPATH" })
 ```
 
 ## Các bước
@@ -35,7 +35,7 @@ $env:PYTHONPATH = Join-Path $kn "plugins/hstk/lib"
 3. Hỏi CEO từng mục, mỗi lần một câu hỏi, có phương án cụ thể:
    - **Tên sản phẩm** (`product_name`): đưa tên dò được từ hồ sơ làm phương án, hoặc để CEO gõ tên.
    - **Dấu hồ sơ** (`mark`): T, A hoặc B.
-   - **Thông tư áp dụng** (`regulation`): `TT05_2026` hoặc `TT81_2023`. Quy tắc chuyển tiếp: hồ sơ lập theo thông tư nào thì áp dụng thông tư đó; hỏi CEO nếu hồ sơ nằm giữa hai thời điểm.
+   - **Thông tư áp dụng** (`regulation`): `TT05_2026` hoặc `TT81_2023`. Quy tắc chuyển tiếp (Thông tư 05/2026/TT-BQP, Điều 62, 63): Thông tư 05 có hiệu lực từ 14/01/2026 và thay Thông tư 81; chỉ chọn `TT81_2023` khi bộ tài liệu đã xây dựng đến bước lập hồ sơ gửi thẩm định, phê duyệt trước ngày 14/01/2026 (khoản 2 Điều 63); mọi trường hợp khác chọn `TT05_2026`. CEO là người quyết.
    - **Độ mật** (`classified_ok`): hỏi CEO «Độ mật của hồ sơ này có cho phép chạy công cụ không?». Chỉ đặt `true` khi chính CEO trả lời có. Không bao giờ tự đặt `classified_ok` thành `true`.
    - **Gói luật bật** (`active_packs`): đưa danh sách gói có trong thư mục `plugins/hstk/rulepacks` làm phương án.
    - Các trường còn trống khác (mẫu ký hiệu `code_regex`, khối khung in, mẫu tìm tệp, bảng kê, bộ gộp, tên gọi đã đổi…): đưa giá trị dò được hoặc ví dụ trong tệp tham chiếu làm phương án; không đoán.

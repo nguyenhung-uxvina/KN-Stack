@@ -54,7 +54,7 @@ def _close(a: float, b: float) -> bool:
     return abs(a - b) <= 0.01 * b
 
 
-def _find_frame(profile, msp):
+def find_frame(profile, msp):
     """Return ((extmin, extmax, paper, upm), None) or (None, (quality, value)); (None, None) if no frame block."""
     for ins in msp.query("INSERT"):
         name = ins.dxf.name
@@ -95,13 +95,13 @@ def _find_frame(profile, msp):
     return None, None
 
 
-def _text_of(e) -> tuple[str, float, Any]:
+def text_of(e) -> tuple[str, float, Any]:
     if e.dxftype() == "MTEXT":
         return e.plain_text(), float(e.dxf.char_height), e.dxf.insert
     return e.dxf.text, float(e.dxf.height), e.dxf.insert
 
 
-def _in_title_block(profile, pt, extmin, extmax) -> bool:
+def in_title_block(profile, pt, extmin, extmax) -> bool:
     w = extmax.x - extmin.x
     h = extmax.y - extmin.y
     reg = profile.title_block_region
@@ -128,7 +128,7 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
     except Exception as e:  # unreadable file: report, never raise
         return [_fact("frame", doc_id, sheet, "frame", {"error": str(e)}, quality="UNREADABLE")]
     msp = doc.modelspace()
-    frame, problem = _find_frame(profile, msp)
+    frame, problem = find_frame(profile, msp)
     if problem is not None:
         return [_fact("frame", doc_id, sheet, "frame", problem[1], quality=problem[0])]
     if frame is None:
@@ -142,8 +142,8 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
     ref_re = re.compile(profile.sheet_ref_regex, re.IGNORECASE)
     tb_texts = []  # (plain, height_mm, point, dxftype)
     for e in msp.query("MTEXT TEXT"):
-        plain, height, pt = _text_of(e)
-        inside = _in_title_block(profile, pt, extmin, extmax)
+        plain, height, pt = text_of(e)
+        inside = in_title_block(profile, pt, extmin, extmax)
         h = e.dxf.handle
         facts.append(_fact("text", doc_id, sheet, h,
                            {"text": plain, "height_mm": height / upm, "in_title_block": inside},

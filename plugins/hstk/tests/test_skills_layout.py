@@ -35,3 +35,14 @@ def test_no_real_codes_in_skills():
     for p in SKILLS.rglob("*"):
         if p.is_file():
             assert not re.search(r"\d\d\.BM-", p.read_text(encoding="utf-8")), p
+
+
+def test_skill_text_corrections():
+    audit = (SKILLS / "hstk-audit" / "SKILL.md").read_text(encoding="utf-8")
+    init = (SKILLS / "hstk-init" / "SKILL.md").read_text(encoding="utf-8")
+    readme = (SKILLS.parent / "README.md").read_text(encoding="utf-8")
+    assert "ba con số" not in audit and "ba con số" not in readme
+    assert "sáu" in audit and "chưa được duyệt nên chưa chạy" in audit and "không có nghĩa là đạt" in audit
+    assert "init --force" in audit and "''" in audit and ";$env:PYTHONPATH" in audit
+    assert "14/01/2026" in init and "khoản 2 Điều 63" in init
+    assert "setup.sh --install" not in readme and "3.12" in readme and "3.11" not in readme

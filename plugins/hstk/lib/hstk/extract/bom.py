@@ -6,7 +6,7 @@ from pathlib import Path
 import ezdxf
 
 from hstk.contracts import Fact, Locator
-from hstk.extract.dxf_sheet import _find_frame, _rel, _text_of
+from hstk.extract.dxf_sheet import find_frame, _rel, text_of
 
 EXTRACTOR = "bom@0.1.0"
 
@@ -19,14 +19,14 @@ def extract_bom(profile, dxf_path: Path, sheet: int) -> list[Fact]:
         msp = ezdxf.readfile(str(dxf_path)).modelspace()
     except Exception:  # unreadable sheet is already reported by extract_sheet
         return []
-    frame, problem = _find_frame(profile, msp)
+    frame, problem = find_frame(profile, msp)
     if frame is None or problem is not None:
         return []
     extmin, extmax, _, upm = frame
     height = extmax.y - extmin.y
     cells = []  # (y_mm, x, text, handle)
     for e in msp.query("MTEXT TEXT"):
-        plain, _, pt = _text_of(e)
+        plain, _, pt = text_of(e)
         rel = (pt.y - extmin.y) / height
         text = " ".join(plain.split())
         if rng[0] <= rel <= rng[1] and text:

@@ -39,24 +39,18 @@ def _sha(root: Path) -> dict[str, str]:
             for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def _fail_keys(root: Path, tmp_path: Path, expected: set[tuple] = frozenset()) -> set[tuple]:
+def _fail_keys(root: Path, tmp_path: Path) -> set[tuple]:
     profile = load_profile(root)
     pack_dir = approved_pack_dir(tmp_path)
     packs = load_packs(pack_dir, load_active(pack_dir))
     res = run_audit(profile, extract_all(profile), packs)
-    keys = set()
-    for f in res.findings:
-        if f.result.value != "FAIL":
-            continue
-        loc = f.locators[0]
-        # a document is part of the key only where the expected entry names one
-        doc = loc.document if loc.sheet is None and (f.clause_id, None, None) not in expected else None
-        keys.add((f.clause_id, loc.sheet, doc))
-    return keys
+    # a sheet number identifies its document; sheetless findings are keyed by their document
+    return {(f.clause_id, f.locators[0].sheet, None if f.locators[0].sheet is not None else f.locators[0].document)
+            for f in res.findings if f.result.value == "FAIL"}
 
 
 def _expected_keys(items: list[dict]) -> set[tuple]:
-    return {(e["clause_id"], e["sheet"], e["document"]) for it in items for e in it["expected"]}
+    return {(e["clause_id"], e["sheet"], e["document"] if e["sheet"] is None else None) for it in items for e in it["expected"]}
 
 
 def _first_text_handle(root: Path, sheet: int) -> str:
@@ -88,7 +82,7 @@ def test_seed_each_type_detected(tmp_path, kind):
     items = sd.seed(src, tmp_path / "dst", [spec])
     assert _sha(src) == before
     assert len(items) == 1 and items[0]["defect"] == spec
-    assert _fail_keys(tmp_path / "dst", tmp_path, _expected_keys(items)) == _expected_keys(items)
+    assert _fail_keys(tmp_path / "dst", tmp_path) == _expected_keys(items)
     assert all(e["clause_id"].startswith("NOI_BO_WX:") for e in items[0]["expected"])
     written = json.loads((tmp_path / "dst" / "_hstk" / "cay_loi_ky_vong.json").read_text(encoding="utf-8"))
     assert written == items
@@ -100,7 +94,7 @@ def test_seed_multiple_items(tmp_path):
     make_fake_dossier(src)
     spec = [CASES["retired_term"], CASES["bad_sheet_ref"] | {"sheet": 3}, CASES["combined_extra_entity"] | {"sheet": 1}]
     items = sd.seed(src, tmp_path / "dst", spec)
-    assert _fail_keys(tmp_path / "dst", tmp_path, _expected_keys(items)) == _expected_keys(items)
+    assert _fail_keys(tmp_path / "dst", tmp_path) == _expected_keys(items)
     assert len(_expected_keys(items)) == 3
 
 
@@ -133,3 +127,81 @@ def test_cli_writes_expected_and_reports_errors(tmp_path, capsys):
     assert "cay_loi_ky_vong.json" in capsys.readouterr().out
     assert sd.main([str(tmp_path / "src"), str(tmp_path / "dst"), str(spec)]) == 2  # dst exists
     assert capsys.readouterr().out.strip()
+
+
+def test_expected_names_real_documents(tmp_path):
+    make_fake_dossier(tmp_path / "src")
+    items = sd.seed(tmp_path / "src", tmp_path / "dst", [CASES["combined_pdf_drop_page"], CASES["combined_extra_entity"]])
+    assert [e["document"] for it in items for e in it["expected"]] == ["ban_ve/bo_gop.pdf", "ban_ve/bo_gop.dxf"]
+
+
+def test_seed_copy_failure_leaves_no_dst(tmp_path, monkeypatch):
+    make_fake_dossier(tmp_path / "src")
+
+    def boom(src, dst, *a, **k):
+        Path(dst).mkdir()
+        (Path(dst) / "partial.txt").write_text("x")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(sd.shutil, "copytree", boom)
+    with pytest.raises(OSError):
+        sd.seed(tmp_path / "src", tmp_path / "dst", [])
+    assert not (tmp_path / "dst").exists()
+
+
+def test_seed_reports_when_dst_cannot_be_removed(tmp_path, monkeypatch):
+    make_fake_dossier(tmp_path / "src")
+    monkeypatch.setattr(sd.shutil, "rmtree", lambda *a, **k: (_ for _ in ()).throw(OSError("locked")))
+    with pytest.raises(ValueError, match="không xoá được"):
+        sd.seed(tmp_path / "src", tmp_path / "dst", [{"type": "retired_term", "sheet": 99, "term": "x"}])
+
+
+@pytest.mark.parametrize("make_file", [
+    lambda src, dst: "../src/tham_khao/01_tk.dxf",
+    lambda src, dst: str(src / "tham_khao" / "01_tk.dxf"),
+])
+def test_seed_refuses_paths_outside_dst(tmp_path, make_file):
+    src = tmp_path / "src"
+    make_fake_dossier(src)
+    before = _sha(src)
+    spec = [{"type": "reference_unmarked", "file": make_file(src, tmp_path / "dst")}]
+    with pytest.raises(ValueError, match="ngoài thư mục đích"):
+        sd.seed(src, tmp_path / "dst", spec)
+    assert _sha(src) == before
+    assert not (tmp_path / "dst").exists()
+
+
+def test_seed_refuses_profile_path_outside_dst(tmp_path):
+    src = tmp_path / "src"
+    make_fake_dossier(src)
+    prof = load_profile(src)
+    prof.combined.pdf = "../src/ban_ve/bo_gop.pdf"
+    from hstk.profile import save_profile
+    save_profile(prof)
+    before = _sha(src)
+    with pytest.raises(ValueError, match="ngoài thư mục đích"):
+        sd.seed(src, tmp_path / "dst", [CASES["combined_pdf_drop_page"]])
+    assert _sha(src) == before
+
+
+def test_seed_wraps_unexpected_errors(tmp_path):
+    make_fake_dossier(tmp_path / "src")
+    with pytest.raises(ValueError, match="bad_sheet_ref"):
+        sd.seed(tmp_path / "src", tmp_path / "dst", [{"type": "bad_sheet_ref", "sheet": "x", "value": 1}])
+    assert not (tmp_path / "dst").exists()
+
+
+def test_seed_drops_run_outputs_and_waivers(tmp_path):
+    src = tmp_path / "src"
+    make_fake_dossier(src)
+    for d in ("phat_hien", "du_kien", "bao_cao"):
+        (src / "_hstk" / d).mkdir()
+        (src / "_hstk" / d / "x.txt").write_text("x")
+    from hstk.waivers import WAIVER_FILE, add_waiver
+    add_waiver(src, "abc123", "giữ")
+    sd.seed(src, tmp_path / "dst", [])
+    h = tmp_path / "dst" / "_hstk"
+    assert (h / "ho_so.json").is_file()
+    assert not any((h / d).exists() for d in ("phat_hien", "du_kien", "bao_cao"))
+    assert not (tmp_path / "dst" / WAIVER_FILE).exists()
+    assert (src / WAIVER_FILE).is_file()

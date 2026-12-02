@@ -6,15 +6,9 @@ Bản thiết kế và kế hoạch triển khai được lưu cùng hồ sơ, k
 
 ## Cài
 
-Plugin nằm ở `plugins/hstk`. Cài cùng các skill khác của KN-Stack:
+Plugin nằm ở `plugins/hstk`. Trên nhánh này, `setup.sh` của nhánh chính chưa hỗ trợ plugin, nên dùng plugin bằng cách đặt `PYTHONPATH` tới `plugins/hstk/lib` (lệnh ở mục «Ba lệnh»). Hai skill `hstk-init` và `hstk-audit` sẽ có sẵn khi nhánh được gộp vào một nền có `setup.sh` nối `plugins/*/skills`; cho tới lúc đó đọc chúng tại `plugins/hstk/skills`. Giải thích bản khuôn: `skills/hstk-shared/references/khuon-ho-so.md`.
 
-```bash
-bash setup.sh --install
-```
-
-Hai skill: `hstk-init` (khai bản khuôn của hồ sơ) và `hstk-audit` (chạy rà soát, trình CEO, ghi quyết định «giữ nguyên»). Cả hai đặt `PYTHONPATH` tới `plugins/hstk/lib` (thư mục KN-Stack lấy từ biến môi trường `KNSTACK_DIR`, hoặc thư mục gốc kho chứa skill). Giải thích bản khuôn: `skills/hstk-shared/references/khuon-ho-so.md`.
-
-Cần Python 3.11+ với `ezdxf`, `pymupdf`, `pydantic`.
+Cần Python 3.12 (đã chạy thử) với `ezdxf`, `pymupdf`, `pydantic`.
 
 ## Ba lệnh
 
@@ -23,7 +17,7 @@ Chạy với `PYTHONPATH` trỏ tới `plugins/hstk/lib`:
 ```powershell
 $env:PYTHONPATH = "D:\KN-Stack\plugins\hstk\lib"
 python -m hstk init  D:\ho_so_gia                      # ghi bản khai nháp _hstk\ho_so.json, in các trường còn trống
-python -m hstk audit D:\ho_so_gia --run-id lan1        # chạy luật, in ba con số, ghi _hstk\bao_cao\AUDIT_lan1.md
+python -m hstk audit D:\ho_so_gia --run-id lan1        # chạy luật, in sáu con số, ghi _hstk\bao_cao\AUDIT_lan1.md
 python -m hstk waive D:\ho_so_gia <mã phát hiện> --reason "lý do của CEO"   # ghi quyết định giữ nguyên
 ```
 
