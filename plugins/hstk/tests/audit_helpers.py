@@ -28,3 +28,20 @@ def audit_fake(tmp_path: Path, approve_all: bool = True,
             for c in p.clauses:
                 c.approval_status = ApprovalStatus.APPROVED
     return run_audit(profile, facts, packs)
+
+
+def approved_pack_dir(tmp_path: Path) -> Path:
+    """Copy the repo packs into tmp_path/packs_approved with every clause APPROVED (repo untouched)."""
+    import json
+    import shutil
+
+    dest = Path(tmp_path) / "packs_approved"
+    shutil.copytree(REPO_PACKS, dest)
+    for f in dest.glob("*.json"):
+        if f.name == "active.json":
+            continue
+        data = json.loads(f.read_text(encoding="utf-8"))
+        for c in data["clauses"]:
+            c["approval_status"] = "APPROVED"
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return dest
