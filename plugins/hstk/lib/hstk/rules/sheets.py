@@ -5,6 +5,7 @@ import re
 
 from hstk.contracts import Clause, Fact
 from hstk.engine import RuleContext, Violation, rule
+from hstk.rules.common import sheet_facts, where
 
 V = "0.1.0"
 HEIGHT_TOL = 0.05
@@ -16,17 +17,6 @@ FRAME_WORDS = {
     "UNRECOGNIZED_FRAME": "khung in không đúng tỷ lệ khổ",
     "UNREADABLE": "không đọc được tệp",
 }
-
-
-def sheet_facts(ctx: RuleContext, kind: str) -> list[Fact]:
-    """Facts of a kind from the drawing sheets only (reference documents excluded)."""
-    return [f for f in ctx.facts(kind) if not f.value.get("reference")]
-
-
-def where(f: Fact) -> str:
-    """Place of a fact: «Tờ n» for a sheet, the file for a reference document."""
-    n = f.locator.sheet
-    return f"Tờ {n}" if n is not None else f"Tài liệu tham khảo {f.locator.document}"
 
 
 def _by_sheet(facts: list[Fact]) -> dict[int, Fact]:

@@ -6,7 +6,7 @@ import pymupdf as fitz
 
 import hstk.extract.combined as combined_mod
 from audit_helpers import audit_fake
-from fake_dossier import make_fake_dossier
+from fake_dossier import make_fake_dossier, rebuild_combined
 from hstk.contracts import Result, SafeState
 from hstk.extract import extract_all
 
@@ -115,6 +115,75 @@ def test_bom_code_note_position_missing(tmp_path):
         assert needle in f.message, f.message
 
 
+def _bom_dxf(profile) -> Path:
+    return Path(profile.root) / "ban_ve" / "dxf" / "03_bang_ke.dxf"
+
+
+def _edit_bom_dxf(fn):
+    def mutate(profile):
+        doc = ezdxf.readfile(str(_bom_dxf(profile)))
+        fn(doc.modelspace())
+        doc.saveas(str(_bom_dxf(profile)))
+        rebuild_combined(profile)
+    return mutate
+
+
+def _both(*mutations):
+    def mutate(profile):
+        for m in mutations:
+            m(profile)
+    return mutate
+
+
+def _set_qty(value):
+    def fn(d):
+        _bom_row(d, 0)["so_luong"] = value
+    return _edit_tree(fn)
+
+
+def test_bom_qty_only_inside_other_cell(tmp_path):
+    def fn(msp):
+        for e in msp.query("MTEXT"):
+            if e.plain_text() == "02" and abs(e.dxf.insert.x - 3000) < 1:
+                e.text = "M10x02"
+
+    res = audit_fake(tmp_path, mutate=_edit_bom_dxf(fn))
+    f = _only(res, "BOM_ROW_MATCH_TREE")
+    assert "số lượng «02»" in f.message
+
+
+def test_bom_qty_equal_to_position_not_double_counted(tmp_path):
+    f = _only(audit_fake(tmp_path, mutate=_set_qty(1)), "BOM_ROW_MATCH_TREE")
+    assert "số lượng «01»" in f.message and "vị trí" not in f.message
+
+
+def test_bom_qty_multiplicity(tmp_path):
+    f = _only(audit_fake(tmp_path, mutate=_set_qty({"a": 2, "b": 2})), "BOM_ROW_MATCH_TREE")
+    assert "số lượng «02»" in f.message
+
+
+def test_bom_variant_qty_with_dash(tmp_path):
+    add_dash = _edit_bom_dxf(lambda msp: msp.add_mtext("-", dxfattribs={"char_height": 50, "insert": (3900, 4800)}))
+    qty = _set_qty({"a": 2, "b": 0})
+    assert audit_fake(tmp_path / "a", mutate=_both(qty, add_dash)).findings == []
+    f = _only(audit_fake(tmp_path / "b", mutate=_both(qty, rebuild_combined)), "BOM_ROW_MATCH_TREE")
+    assert "số lượng «-»" in f.message
+
+
+def _set_code(code):
+    def fn(d):
+        _bom_row(d, 0)["ma"] = code
+    return _edit_tree(fn)
+
+
+def test_bom_code_must_be_cell_or_prefix_before_space(tmp_path):
+    f = _only(audit_fake(tmp_path / "a", mutate=_set_code("99.XX-00.00.0")), "BOM_ROW_MATCH_TREE")
+    assert "ký hiệu «99.XX-00.00.0»" in f.message
+    suffixed = _edit_bom_dxf(lambda msp: [setattr(e, "text", "99.XX-00.00.01 BL")
+                                          for e in msp.query("MTEXT") if e.plain_text() == "99.XX-00.00.01"])
+    assert audit_fake(tmp_path / "b", mutate=_both(_set_code("99.XX-00.00.01"), suffixed)).findings == []
+
+
 # ---- C1 ---------------------------------------------------------------------
 
 def test_combined_extra_entity(tmp_path):
@@ -139,6 +208,21 @@ def test_combined_dxf_unreadable(tmp_path):
 
     f = _only(audit_fake(tmp_path, mutate=mutate), "COMBINED_ENTITY_COUNT")
     assert "không đọc được" in f.message
+
+
+def test_entity_count_without_combined_cell():
+    from hstk.contracts import Fact, Locator
+    from hstk.engine import RuleContext
+    from hstk.rules.combined_rules import combined_entity_count
+
+    def fact(kind, sheet, value):
+        return Fact(fact_id=f"{kind}:x:{sheet}", kind=kind, locator=Locator(document="x", sheet=sheet),
+                    value=value, extractor="t")
+
+    facts = [fact("combined_total", None, {"total": 1, "unassigned": 0, "no_extent": 0}),
+             fact("entity_count", 5, {"total": 1, "with_extent": 1, "by_type": {}})]
+    out = list(combined_entity_count(RuleContext(None, facts), None))
+    assert len(out) == 1 and "không có ô cho tờ 5" in out[0].message
 
 
 # ---- C3 ---------------------------------------------------------------------

@@ -106,6 +106,20 @@ def _tree(n_sheets: int) -> dict:
             "ban_ve_chi_tiet_rieng": []}
 
 
+def rebuild_combined(profile: DossierProfile) -> None:
+    """Rewrite the combined DXF from the current per-sheet DXFs (sheet n = n-th file by name)."""
+    root = Path(profile.root)
+    comb = profile.combined
+    out = _new_doc()
+    for n, path in enumerate(sorted(root.glob(profile.sheet_dxf_glob)), start=1):
+        ox, oy = comb.origin(n)
+        for e in ezdxf.readfile(str(path)).modelspace():
+            c = e.copy()
+            c.translate(ox, oy, 0)
+            out.modelspace().add_entity(c)
+    out.saveas(root / comb.dxf)
+
+
 def make_fake_dossier(root: Path, n_sheets: int = 3, **defects) -> DossierProfile:
     unknown = set(defects) - DEFECT_KEYS
     if unknown:

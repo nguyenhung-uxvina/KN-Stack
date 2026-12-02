@@ -69,7 +69,7 @@ M = [
  ("COMBINED_PDF_MATCH","C3","MAJOR",["combined_pdf","sheet_file"],"PDF bộ gộp đủ trang theo số tờ và từng trang trùng PDF tờ riêng",
   [("test_combined_pdf_short","FAIL","Thiếu một trang"),("test_combined_pdf_mismatch_pages","FAIL","Trang 2 không trùng"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
  ("COMBINED_DWG_ROUNDTRIP","C4","MAJOR",["dwg_roundtrip"],"DWG chuyển ngược ra DXF khớp số thực thể theo loại với bộ gộp",
-  [("test_dwg_roundtrip_differs","FAIL","Số thực thể theo loại lệch"),("test_dwg_unavailable_needs_evidence","FAIL","Thiếu bộ chuyển: cần bằng chứng"),("test_clean_with_dwg_roundtrip","PASS","Chuyển ngược khớp")]),
+  [("test_dwg_roundtrip_differs","FAIL","Số thực thể theo loại lệch"),("test_dwg_unavailable_needs_evidence","FAIL","Thiếu ODA File Converter: không kết luận được, kết quả NEEDS_EVIDENCE"),("test_clean_with_dwg_roundtrip","PASS","Chuyển ngược khớp")]),
  ("NO_TEMP_DIRS","C5","MINOR",["sheet_file"],"Không còn thư mục tạm của bộ chuyển DWG trong hồ sơ",
   [("test_temp_dir_flagged","FAIL","Còn thư mục _oda_out"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
  ("REFERENCE_DOC_MARKED","E2","MAJOR",["tree_sheet"],"Tài liệu tham khảo ghi rõ dấu hiệu tham khảo trong ô tên và không mang ký hiệu của bộ bản vẽ",

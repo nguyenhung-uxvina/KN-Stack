@@ -5,7 +5,7 @@ import re
 
 from hstk.contracts import Clause
 from hstk.engine import NeedEvidence, RuleContext, Violation, rule
-from hstk.rules.sheets import sheet_facts
+from hstk.rules.common import sheet_facts
 
 V = "0.1.0"
 
@@ -23,7 +23,9 @@ def combined_entity_count(ctx: RuleContext, clause: Clause):
     cells = {f.locator.sheet: f for f in ctx.facts("combined_cell")}
     for ec in sheet_facts(ctx, "entity_count"):
         cell = cells.get(ec.locator.sheet)
-        if cell is not None and cell.value["total"] != ec.value["with_extent"]:
+        if cell is None:
+            yield Violation(f"Tờ {ec.locator.sheet}: bộ gộp không có ô cho tờ {ec.locator.sheet}.", [ec])
+        elif cell.value["total"] != ec.value["with_extent"]:
             yield Violation(
                 f"Tờ {ec.locator.sheet}: bộ gộp có {cell.value['total']} thực thể, "
                 f"tờ riêng có {ec.value['with_extent']}.", [cell, ec])

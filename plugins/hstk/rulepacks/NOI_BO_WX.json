@@ -577,7 +577,7 @@
         {
           "name": "test_dwg_unavailable_needs_evidence",
           "expected": "FAIL",
-          "description": "Thiếu bộ chuyển: cần bằng chứng"
+          "description": "Thiếu ODA File Converter: không kết luận được, kết quả NEEDS_EVIDENCE"
         },
         {
           "name": "test_clean_with_dwg_roundtrip",

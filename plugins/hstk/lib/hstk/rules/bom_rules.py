@@ -7,22 +7,43 @@ from hstk.engine import RuleContext, Violation, rule
 V = "0.1.0"
 
 
-def _present(item: str, cells: list[str]) -> bool:
-    """Item equals a cell, or is a substring of the cells joined by ' | '."""
-    return item in cells or item in " | ".join(cells)
+def _norm(s: str) -> str:
+    return " ".join(s.split())
 
 
-def _needed(row: Fact) -> list[tuple[str, str]]:
-    v = row.value
-    items = [("tên", v["name"])]
-    if v["code"] is not None:
-        items.append(("ký hiệu", v["code"]))
-    items.extend(("số lượng", q) for q in v["qty"])
-    if v["note"] is not None:
-        items.append(("chú thích", v["note"]))
-    if v["position"] is not None:
-        items.append(("vị trí", v["position"]))
-    return items
+def _take(cells: list[str], pred) -> bool:
+    """Consume the first cell satisfying pred; False when none is left."""
+    for i, c in enumerate(cells):
+        if pred(c):
+            del cells[i]
+            return True
+    return False
+
+
+def _is_code(cell: str, code: str) -> bool:
+    """Cell equals the code, or starts with it followed by whitespace (document-type suffix)."""
+    return cell == code or (cell.startswith(code) and cell[len(code)].isspace())
+
+
+def _missing(tree: Fact, drawn_cells: list[str]) -> list[str]:
+    """Items of the tree row not found in the drawn row. Position, code and quantities each consume
+    one cell (position first), so a cell never satisfies two items; name and note are substring matches."""
+    v = tree.value
+    cells = [_norm(c) for c in drawn_cells]
+    joined = " | ".join(cells)
+    out = []
+    if v["position"] is not None and not _take(cells, lambda c, p=_norm(v["position"]): c == p):
+        out.append(f"vị trí «{v['position']}»")
+    if v["code"] is not None and not _take(cells, lambda c, k=_norm(v["code"]): _is_code(c, k)):
+        out.append(f"ký hiệu «{v['code']}»")
+    for q in v["qty"]:
+        if not _take(cells, lambda c, q=_norm(q): c == q):
+            out.append(f"số lượng «{q}»")
+    if _norm(v["name"]) not in joined:
+        out.append(f"tên «{v['name']}»")
+    if v["note"] is not None and _norm(v["note"]) not in joined:
+        out.append(f"chú thích «{v['note']}»")
+    return out
 
 
 @rule("BOM_ROW_MATCH_TREE", V)
@@ -39,8 +60,7 @@ def bom_row_match_tree(ctx: RuleContext, clause: Clause):
             yield Violation(f"Tờ {n}: số dòng bảng kê khác cây (bản vẽ {len(d)}, cây {len(t)}).",
                             [*d.values(), *t.values()])
         for i in sorted(set(d) & set(t)):
-            cells = d[i].value["cells"]
-            missing = [f"{label} «{item}»" for label, item in _needed(t[i]) if not _present(item, cells)]
+            missing = _missing(t[i], d[i].value["cells"])
             if missing:
                 yield Violation(f"Tờ {n}: dòng bảng kê {i + 1} thiếu so với cây: " + "; ".join(missing) + ".",
                                 [d[i], t[i]])

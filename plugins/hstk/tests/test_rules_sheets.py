@@ -6,6 +6,7 @@ import ezdxf
 import pytest
 
 from audit_helpers import audit_fake
+from fake_dossier import rebuild_combined
 from hstk.contracts import Result, SafeState
 
 
@@ -62,7 +63,12 @@ def test_no_tree_gives_needs_evidence(tmp_path):
     tr = [f for f in res.findings if f.clause_id == "NOI_BO_WX:TREE_READABLE"]
     assert len(tr) == 1 and tr[0].result == Result.FAIL
     assert "NOI_BO_WX:RETIRED_TERM_ABSENT" not in by_clause  # ran, no violation
-    assert len(res.findings) == 6  # BOM_ROW_MATCH_TREE and REFERENCE_DOC_MARKED also lack the tree
+    for cid in ("BOM_ROW_MATCH_TREE", "REFERENCE_DOC_MARKED"):  # these also need the tree
+        assert by_clause[f"NOI_BO_WX:{cid}"].state == SafeState.NEEDS_EVIDENCE
+    assert sorted(c.removeprefix("NOI_BO_WX:") for c in by_clause) == sorted([
+        "FILESET_COMPLETE", "TITLE_BLOCK_MATCH_TREE", "CODE_REF_IN_TREE", "TREE_READABLE",
+        "BOM_ROW_MATCH_TREE", "REFERENCE_DOC_MARKED"])
+    assert len(res.findings) == 6
 
 
 def test_ambiguous_paper_flagged(tmp_path):
@@ -90,11 +96,11 @@ def test_duplicate_sheet_flagged(tmp_path):
 
 
 def _add_note(profile, text):
-    profile.combined = None  # the sheet changes after the combined set was built; keep group C out of these tests
     path = _dxf(profile, "01_cum_1.dxf")
     doc = ezdxf.readfile(str(path))
     doc.modelspace().add_mtext(text, dxfattribs={"char_height": 50, "insert": (400, 3600)})
     doc.saveas(str(path))
+    rebuild_combined(profile)  # keep the combined set in step with the edited sheet
 
 
 def test_code_ref_variant_suffix_passes(tmp_path):

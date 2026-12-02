@@ -92,7 +92,9 @@ def _applicable(profile: DossierProfile, clause: Clause) -> bool:
         return True
     node = profile
     for part in str(path).split("."):
-        node = getattr(node, part, None)
+        if not hasattr(node, part):
+            raise ValueError(f"requires_profile «{path}»: không có trường «{part}» trên hồ sơ")
+        node = getattr(node, part)
         if node is None:
             return False
     return True
@@ -108,7 +110,13 @@ def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack])
         if clause.check_kind == CheckKind.HUMAN:
             human.append(clause)
             continue
-        if not _applicable(profile, clause):
+        try:
+            if not _applicable(profile, clause):
+                continue
+        except ValueError as exc:  # a typo in the path must not silently disable the clause
+            findings.append(_finding(
+                clause, Result.INDETERMINATE, SafeState.NEEDS_RULE_REVIEW,
+                f"Điều khoản {clause.clause_id}: {exc}"))
             continue
         entry = REGISTRY.get(clause.rule_id or "")
         if entry is None:

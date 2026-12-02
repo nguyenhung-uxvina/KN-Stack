@@ -279,3 +279,17 @@ def test_requires_profile_skips_unruled_clause():
     clause = _with_params(_clause(rule_id="r.missing"), requires_profile="combined")
     res = run_audit(_profile(), [], [_pack(clause)])
     assert res.findings == [] and res.unruled == []
+
+
+def test_requires_profile_typo_is_not_silently_skipped():
+    @rule("r.test", "1")
+    def r(ctx, clause):
+        return []
+
+    for path in ("combinde", "combined.dwgg"):
+        p = _profile()
+        p.combined = _comb(dwg="a.dwg")
+        clause = _with_params(_clause(), requires_profile=path)
+        res = run_audit(p, [], [_pack(clause)])
+        assert len(res.findings) == 1 and res.findings[0].state == SafeState.NEEDS_RULE_REVIEW
+        assert path in res.findings[0].message
