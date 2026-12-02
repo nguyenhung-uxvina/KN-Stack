@@ -1,0 +1,26 @@
+import json
+import re
+from pathlib import Path
+
+import hstk.rules  # noqa: F401
+from hstk.contracts import ApprovalStatus, CheckKind, RulePack
+from hstk.engine import REGISTRY
+
+PACK = Path(__file__).resolve().parents[1] / "rulepacks" / "NOI_BO_WX.json"
+
+
+def test_pack_valid():
+    text = PACK.read_text(encoding="utf-8")
+    pack = RulePack.model_validate_json(text)
+    machine = [c for c in pack.clauses if c.check_kind == CheckKind.MACHINE]
+    assert len(machine) == 11
+    for c in machine:
+        assert c.rule_id in REGISTRY
+        assert c.clause_id == f"NOI_BO_WX:{c.rule_id}"
+        assert len(c.test_cases) >= 2
+    assert all(c.approval_status == ApprovalStatus.PENDING for c in pack.clauses)
+    assert not re.search(r"\d\d\.BM-", text)
+    ids = {c.clause_id for c in pack.clauses}
+    for code in ("A9", "B2", "B3", "C2", "D1", "D7", "E1", "E3", "F1", "F4"):
+        assert f"NOI_BO_WX:HUMAN_{code}" in ids
+    json.loads(text)

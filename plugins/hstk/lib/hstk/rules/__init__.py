@@ -1,1 +1,2 @@
-"""Rule modules register themselves here via @rule (imported by later tasks)."""
+"""Rule modules register themselves on import."""
+from hstk.rules import sheets  # noqa: F401

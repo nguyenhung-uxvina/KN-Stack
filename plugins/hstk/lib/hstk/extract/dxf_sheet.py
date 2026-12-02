@@ -158,11 +158,11 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
             facts.append(_fact("sheet_ref", doc_id, sheet, h if k == 0 else f"{h}#{k}",
                                {"sheet": int(m.group(1))}, handle=h))
 
-    code = None
+    code, code_text = None, None
     for plain, _, _, _ in sorted(tb_texts, key=lambda t: (t[2].y, t[2].x)):
         m = code_re.search(plain)
         if m:
-            code = m.group(0)
+            code, code_text = m.group(0), " ".join(plain.split())
             break
     name, name_h = "", 0.0
     if tb_texts:
@@ -173,7 +173,7 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
     if len(ints) == 2:
         sheet_no, sheet_total = int(ints[0][0]), int(ints[1][0])
     facts.append(_fact("title_block", doc_id, sheet, "title_block", {
-        "code": code, "name": name, "sheet_no": sheet_no, "sheet_total": sheet_total,
+        "code": code, "code_text": code_text, "name": name, "sheet_no": sheet_no, "sheet_total": sheet_total,
         "name_height_mm": name_h}, unit="mm"))
 
     by_layer: dict[str, Counter] = {}

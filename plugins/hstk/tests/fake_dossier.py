@@ -121,7 +121,7 @@ def make_fake_dossier(root: Path, n_sheets: int = 3, **defects) -> DossierProfil
         spec = _spec(n, n_sheets)
         kw: dict = {}
         if defects.get("retired_term") == n:
-            kw["name"] = "GIA CU 2"
+            kw["name"] = "CUM GIA 2 (GIA CU)"
         if defects.get("bad_sheet_ref") == n:
             kw["note"] = "Ghi chú: xem tờ 9, 99.XX-00.00.02"
         if defects.get("odd_text_height") == n:
