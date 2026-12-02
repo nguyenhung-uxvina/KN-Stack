@@ -31,7 +31,7 @@
         ]
       },
       "source_quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T; [...] e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T"
       ],
@@ -97,7 +97,7 @@
         ]
       },
       "source_quote": "d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có); [...] e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "A",
         "B"
@@ -141,7 +141,7 @@
         "between_digits": ",x×"
       },
       "source_quote": "a) Ký hiệu sản phẩm bao gồm các ký tự latin, chữ in hoa, số, dấu gạch nối; không sử dụng ký tự dấu chấm (.) và dấu cách (khoảng trống); [...] Thông số nhận dạng sản phẩm trong ký hiệu sản phẩm không bao gồm đơn vị đo lường của thông số đó; trường hợp thông số lẻ cho phép chỉ sử dụng phần nguyên của thông số; khi cần thiết phải có cả phần lẻ phải dùng dấu phẩy (,) giữa phần nguyên và phần lẻ của thông số; trường hợp sử dụng nhiều hơn một thông số nhận dạng thì giữa các thông số phải có dấu nhân (×) có cỡ dấu bằng hai phần ba (2/3) cỡ chữ số của thông số. Ví dụ: Đạn bắn tỉa 7,62×51 mm; [...] Ví dụ: Đạn cối 100mm, tác dụng nổ phá sát thương, ký hiệu: ĐC-100-PST.",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -200,7 +200,7 @@
         "max_len": 12
       },
       "source_quote": "b) Ký hiệu sản phẩm không quá 12 ký tự;",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -238,7 +238,7 @@
       ],
       "params": {},
       "source_quote": "Mã hiệu tài liệu thiết kế gồm nhóm các ký tự chữ in hoa, số, dấu chấm (.) và dấu gạch nối (-) xác định cho từng tài liệu thiết kế sản phẩm theo ngành, ký hiệu sản phẩm, số hiệu xác định cấu trúc sản phẩm và các ký hiệu khác để phân biệt sản phẩm. Mã hiệu tài liệu thiết kế gồm: a) Mã ngành sản phẩm gồm hai (02) chữ số thực hiện theo quy định tại Phụ lục III ban hành kèm theo Thông tư này; b) Ký hiệu sản phẩm quy định tại Điều 16 Thông tư này được đặt sau mã ngành sản phẩm và cách bằng dấu chấm (.); c) Số hiệu tài liệu thiết kế được chia nhóm theo sơ đồ cấu thành sản phẩm, bao gồm: [...] Số hiệu tài liệu thiết kế gồm các nhóm chữ số Ả rập cách nhau bằng dấu chấm (.), bao gồm: Số hiệu của các nhóm tổ hợp (khuyến nghị số lượng nhóm tổ hợp không quá 05 nhóm), số hiệu đơn vị lắp (01 nhóm), số hiệu chi tiết (01 nhóm). Mỗi nhóm tùy theo số lượng tổ hợp, đơn vị lắp, chi tiết trong cấu trúc sản phẩm sử dụng 02 (nếu số lượng không quá 100) đến 03 chữ số Ả rập. Số hiệu tài liệu thiết kế sản phẩm đặt sau ký hiệu sản phẩm và cách ký hiệu sản phẩm bằng dấu chấm (.); [...] d) Đối với sản phẩm, bộ phận, chi tiết có nhiều hơn một phương án cấu tạo, bản vẽ các phương án có số của phương án đặt sau số hiệu tài liệu thiết kế sản phẩm và cách số hiệu tài liệu thiết kế sản phẩm bằng dấu gạch nối (-);",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -291,7 +291,7 @@
         ]
       },
       "source_quote": "đ) Số hiệu của cụm, bộ phận, chi tiết áp dụng cho các tài liệu thuộc Bản vẽ sản phẩm như danh mục bảng kê, bảng kê, bản vẽ lắp, sơ đồ, bản vẽ chi tiết và khi cụm, bộ phận, chi tiết được lập thành tài liệu riêng như một sản phẩm sản xuất độc lập. Đối với các tài liệu bằng chữ, không sử dụng cụm số hiệu này;",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -340,7 +340,7 @@
         ]
       },
       "source_quote": "Mã hiệu, ký hiệu tài liệu thiết kế sản phẩm, cụm, bộ phận, chi tiết được tạo thành theo cấu trúc sau: AA.B__B.XXX.YYY.ZZZ-T.CC-I.SSS PP [...] Bản vẽ sản phẩm: 10.SPL-30 BV; Điều kiện kỹ thuật: 10.SPL-30 ĐK;",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -386,7 +386,7 @@
         "check": "suffix"
       },
       "source_quote": "3. Ký hiệu tài liệu thiết kế là nhóm ký tự quy định dạng tài liệu thiết kế; nhóm ký tự này được đặt sau mã hiệu tài liệu thiết kế và cách mã hiệu tài liệu thiết kế bằng một khoảng trống tương ứng chiều rộng một ký tự. Ký hiệu tài liệu thiết kế gồm: a) Bản vẽ sản phẩm, bản vẽ sửa chữa: BV b) Điều kiện kỹ thuật: ĐK c) Điều kiện kỹ thuật sửa chữa: ĐS d) Thuyết minh kỹ thuật: TM đ) Hướng dẫn sử dụng: HS e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH g) Hướng dẫn sửa chữa: DS h) Phân tích và thiết kế phần mềm: PM i) Các dạng tài liệu thiết kế khác: Sử dụng ký hiệu quy định tại các tiêu chuẩn quốc gia hiện hành về hệ thống tài liệu thiết kế.",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -459,7 +459,7 @@
         ]
       },
       "source_quote": "Phụ lục III MÃ NGÀNH SẢN PHẨM (Kèm theo Thông tư số: 05 /2026/TT-BQP ngày 14 tháng 01 năm 2026 của Bộ trưởng Bộ Quốc phòng) Mã ngành sản phẩm được thống nhất với Điều 8 Thông tư số 06/2023/TT-BQP ngày 19 tháng 01 năm 2023 của Bộ Quốc phòng ban hành Điều lệ Công tác kỹ thuật Quân đội nhân dân Việt Nam. Số TT | Chuyên ngành kỹ thuật | Mã ngành 1 | Công binh | 01 2 | Công nghệ thông tin | 02 3 | Cơ yếu | 03 4 | Đạn dược | 04 5 | Đo lường | 05 6 | Hóa học - Phóng xạ | 06 7 | Khí tài điện tử - Quang học | 07 8 | Máy bay | 08 9 | Ra đa | 09 10 | Súng pháo | 10 11 | Tác chiến điện tử | 11 12 | Tàu thuyền | 12 13 | Tăng - Thiết giáp | 13 14 | Tên lửa | 14 15 | Thông tin | 15 16 | Tình báo - Trinh sát | 16 17 | Vũ khí dưới nước | 17 18 | Xe - Máy | 18 19 | Các chuyên ngành khác | 19",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -495,7 +495,7 @@
       "required_fact_kinds": [],
       "params": {},
       "source_quote": "2. Sử dụng dấu tài liệu thiết kế Dấu tài liệu thiết kế được đóng lên tài liệu thiết kế đã được phê duyệt, bao gồm cả bản gốc, bản chính, được sử dụng như sau: a) Đối với bản vẽ sản phẩm: Dấu được đóng tại vị trí chính giữa, phía trên dòng chữ ghi tên sản phẩm đối với tờ bìa, tờ phê duyệt và đóng tại vị trí góc trên, bên phải khung tên đối với tờ danh mục bảng kê, tờ bảng kê, tờ bản vẽ lắp sản phẩm; b) Đối với tài liệu bằng chữ: Dấu được đóng tại vị trí chính giữa, phía trên dòng chữ ghi tên sản phẩm đối với tờ bìa, tờ phê duyệt và tại góc trên, bên phải khung tên đối với tờ nội dung đầu tiên (tờ 1) của tài liệu.",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -520,7 +520,7 @@
       "required_fact_kinds": [],
       "params": {},
       "source_quote": "c) Tên sản phẩm và cụm, bộ phận, chi tiết của sản phẩm phải sử dụng tiếng Việt, yêu cầu ngắn gọn, phù hợp với thuật ngữ thường dùng, không nêu cụ thể các thông tin về công dụng, vị trí lắp đặt hoặc ghi kèm tên, ký hiệu các sản phẩm khác. Ví dụ: Không đặt tên “Giá để lắp kính ngắm”, thay bằng “Giá kính ngắm”; không đặt tên “Kính ngắm ngày đêm cho súng bắn tỉa SVĐ”, thay bằng “Kính ngắm ngày đêm KNNĐ-SVĐ”.",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
@@ -545,7 +545,7 @@
       "required_fact_kinds": [],
       "params": {},
       "source_quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T; d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có);",
-      "source_verified": "CHƯA ĐỐI CHIẾU",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
       "applies_to_marks": [
         "T",
         "A",
