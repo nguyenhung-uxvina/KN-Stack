@@ -81,13 +81,30 @@ _SKIP = {_W + x for x in ("del", "moveFrom", "pPr", "rPr", "tblPr", "tblGrid", "
                           "tblPrEx", "sdtPr", "sdtEndPr")} | {_MC + "Fallback"}
 
 
+class ParagraphRef:
+    """One numbered paragraph: its element, the zip member holding it, and its text segments.
+
+    segments are (text, w:t element or None) in reading order; None marks a space made by a tab or a break."""
+
+    def __init__(self, n: int, member: str, element: ET.Element, segments: list[tuple[str, ET.Element | None]]):
+        self.n, self.member, self.element, self.segments = n, member, element, segments
+
+    @property
+    def raw(self) -> str:
+        return "".join(text for text, _ in self.segments)
+
+
 class _Reader:
     """Numbers paragraphs in reading order and collects (n, part, container, raw text)."""
 
-    def __init__(self) -> None:
+    def __init__(self, parse=ET.fromstring) -> None:
         self.n = 0
         self.container = "body"
+        self.member = "word/document.xml"
+        self.parse = parse
         self.rows: list[tuple[int, str, str, str]] = []
+        self.refs: list[ParagraphRef] = []
+        self.roots: dict[str, ET.Element] = {}
 
     def blocks(self, parent: ET.Element, part: str) -> None:
         """Any element that is not a paragraph or skipped is a transparent container (w:sdt at block, row
@@ -107,14 +124,16 @@ class _Reader:
     def paragraph(self, p: ET.Element, part: str) -> None:
         n = self.n
         self.n += 1
-        pieces: list[str] = []
+        pieces: list[tuple[str, ET.Element | None]] = []
         boxes: list[ET.Element] = []
         self._collect(p, pieces, boxes)
-        self.rows.append((n, part, self.container, "".join(pieces)))
+        self.rows.append((n, part, self.container, "".join(text for text, _ in pieces)))
+        self.refs.append(ParagraphRef(n, self.member, p, pieces))
         for box in boxes:
             self.blocks(box, "textbox")
 
-    def _collect(self, el: ET.Element, pieces: list[str], boxes: list[ET.Element]) -> None:
+    def _collect(self, el: ET.Element, pieces: list[tuple[str, ET.Element | None]],
+                 boxes: list[ET.Element]) -> None:
         for child in el:
             tag = child.tag
             if tag in _SKIP:
@@ -122,33 +141,42 @@ class _Reader:
             if tag == _TXBX_CONTENT:
                 boxes.append(child)
             elif tag == _W + "t":
-                pieces.append(child.text or "")
+                pieces.append((child.text or "", child))
             elif tag in _SPACE_TAGS:
-                pieces.append(" ")
+                pieces.append((" ", None))
             elif tag == _W + "noBreakHyphen":
-                pieces.append("-")
+                pieces.append(("-", None))
             else:
                 self._collect(child, pieces, boxes)
 
 
-def _read_parts(path: Path) -> list[tuple[int, str, str, str]]:
+def read_paragraphs(path: Path, parse=ET.fromstring) -> _Reader:
+    """Walk the .docx in the extractor's own order. parse turns member bytes into an element tree (the seeding
+    tool passes lxml's parser to keep namespace prefixes when it writes a member back)."""
     with zipfile.ZipFile(path) as zf:
         names = set(zf.namelist())
         if "word/document.xml" not in names:
             raise ValueError("thiếu word/document.xml trong tệp .docx")
-        reader = _Reader()
-        body = ET.fromstring(zf.read("word/document.xml")).find(_W + "body")
+        reader = _Reader(parse)
+        root = parse(zf.read("word/document.xml"))
+        reader.roots["word/document.xml"] = root
+        body = root.find(_W + "body")
         if body is None:
             raise ValueError("word/document.xml không có phần thân w:body")
         reader.blocks(body, "body")
         for kind in ("header", "footer"):
             for name in sorted(x for x in names if (m := _PART_NAME.match(x)) and m.group(1) == kind):
-                reader.container = kind
-                reader.blocks(ET.fromstring(zf.read(name)), kind)
-        return reader.rows
+                reader.container, reader.member = kind, name
+                reader.roots[name] = parse(zf.read(name))
+                reader.blocks(reader.roots[name], kind)
+        return reader
 
 
-def _symbol_pattern(profile):
+def _read_parts(path: Path) -> list[tuple[int, str, str, str]]:
+    return read_paragraphs(path).rows
+
+
+def symbol_pattern(profile):
     if not profile.industry_code or not profile.product_symbol:
         return None
     return re.compile(
@@ -162,7 +190,7 @@ def extract_document(profile, entry) -> list[Fact]:
     # Compiled outside the per-file try: the profile validator rejects bad regexes; if one still fails it
     # raises, and extract_all records one UNREADABLE fact instead of blaming the file.
     code_re = re.compile(profile.code_regex) if profile.code_regex else None
-    symbol_re = _symbol_pattern(profile)
+    symbol_re = symbol_pattern(profile)
     present, probe_exc = _is_file(root / entry.docx)
     pdf_exists, pdf_pages, pdf_error = _pdf_info(root, entry)
     if probe_exc is not None or not present:

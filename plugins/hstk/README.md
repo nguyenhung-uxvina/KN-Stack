@@ -71,4 +71,20 @@ python plugins/hstk/tools/seed_defects.py <hồ sơ nguồn> <thư mục đích>
 
 Công cụ chỉ sửa DXF của bộ gộp, nên nếu bản khai nguồn có DWG bộ gộp thì bản cấy bỏ khai báo DWG (ghi trong `notes` của tệp kỳ vọng): phép chuyển ngược DWG không được thử trên bản cấy. Tệp kỳ vọng có dạng `{"notes": [...], "items": [...]}`.
 
-Chín loại: `wrong_pdf_size`, `retired_term`, `bad_sheet_ref`, `bom_cell`, `combined_extra_entity`, `combined_pdf_drop_page`, `odd_text_height`, `absent_doc_ref`, `reference_unmarked`. Sau đó duyệt gói luật rồi chạy `audit` trên bản cấy và so với danh sách kỳ vọng.
+Mười một loại: `wrong_pdf_size`, `retired_term`, `bad_sheet_ref`, `bom_cell`, `combined_extra_entity`, `combined_pdf_drop_page`, `odd_text_height`, `absent_doc_ref`, `reference_unmarked`, `doc_retired_term`, `cover_symbol`. Sau đó duyệt gói luật rồi chạy `audit` trên bản cấy và so với danh sách kỳ vọng.
+
+### Lỗi trong tài liệu Word
+
+Hai loại sửa tệp `.docx` trong bản sao bằng cách ghi lại đúng một thành phần XML của tệp nén; các thành phần khác giữ nguyên thứ tự, tên, kiểu nén và nội dung. Hồ sơ phải khai tài liệu trong `documents` của bản khai.
+
+- `doc_retired_term`: nối ` (<tên cũ>)` vào `w:t` cuối của đoạn thứ `paragraph`. Số đoạn là số của bộ trích (từ 0, kể cả đoạn trống, ô bảng, hộp chữ, đầu trang, chân trang). `term` phải nằm trong `retired_terms` của bản khai. Kỳ vọng: `NOI_BO_WX:DOC_RETIRED_TERM_ABSENT` ở tệp đó.
+
+  ```json
+  {"type": "doc_retired_term", "doc_type": "ĐK", "role": "body", "paragraph": 4, "term": "GIA CU"}
+  ```
+
+- `cover_symbol`: trên bìa của loại tài liệu `doc_type`, thay lần xuất hiện cuối cùng của `old` bằng `new` (kể cả khi `old` bị cắt qua nhiều `w:r`). `new` phải là đúng một ký hiệu tài liệu (ví dụ `99.XX-00 TM`). Kỳ vọng được tính bằng chính các hàm kiểm của luật, chỉ cho gói có trong `active_packs`: `COVER_SYMBOL_MATCH_BODY`, `DOC_CODE_IN_TREE` và các điều khoản `TEXT_DOC_SYMBOL` của TT05, mỗi vi phạm một mục. Lỗi cấy không tạo phát hiện nào thì bị từ chối.
+
+  ```json
+  {"type": "cover_symbol", "doc_type": "ĐK", "old": "99.XX-00 ĐK", "new": "99.XX-00 TM"}
+  ```

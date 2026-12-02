@@ -192,9 +192,9 @@ def industry_code_listed(ctx: RuleContext, clause: Clause):
 _AREAS = {"header": " (đầu trang)", "footer": " (chân trang)"}
 
 
-def _no_groups(ctx: RuleContext, clause: Clause, files: dict[str, Fact]):
+def _no_groups(symbols: list[Fact], clause: Clause, files: dict[str, Fact]):
     types = set(clause.params["doc_types"])
-    for s in ctx.facts("doc_symbol"):
+    for s in symbols:
         f = files.get(s.locator.document)
         if f is None or not s.value["groups"] or s.value["doc_suffix"] == "TT":  # a TT citation is never judged
             continue
@@ -208,10 +208,9 @@ def _no_groups(ctx: RuleContext, clause: Clause, files: dict[str, Fact]):
                 yield Violation(f"{s.locator.document}, đoạn {s.locator.paragraph}: {p} (theo {_basis(clause)}).", [s])
 
 
-def _suffix(ctx: RuleContext, clause: Clause, files: dict[str, Fact]):
-    area = {(p.locator.document, p.locator.paragraph): p.value["container"] for p in ctx.facts("doc_para")}
+def _suffix(symbols: list[Fact], area: dict[tuple[str, int], str], clause: Clause, files: dict[str, Fact]):
     by_doc: dict[str, list[Fact]] = {}
-    for s in ctx.facts("doc_symbol"):
+    for s in symbols:
         if s.value["doc_suffix"] != "TT":  # a citation of a TT document is never judged
             by_doc.setdefault(s.locator.document, []).append(s)
     for doc, f in files.items():
@@ -230,16 +229,24 @@ def _suffix(ctx: RuleContext, clause: Clause, files: dict[str, Fact]):
                             f"(theo {_basis(clause)}).", [f])
 
 
+def text_doc_symbol_violations(clause: Clause, files: list[Fact], symbols: list[Fact],
+                               paras: list[Fact]) -> list[Violation]:
+    """Violations of one TEXT_DOC_SYMBOL clause over the doc_file, doc_symbol and doc_para facts given.
+    Pure: the rule wrapper and the seeding tool both call it."""
+    by_doc = {f.value["docx"]: f for f in files
+              if f.quality == "CLEAN" and f.value["doc_type"] != "TT"}  # unreadable: DOC_READABLE reports; TT: out of scope
+    check = clause.params["check"]
+    if check == "no_groups":
+        return list(_no_groups(symbols, clause, by_doc))
+    if check == "suffix":
+        area = {(p.locator.document, p.locator.paragraph): p.value["container"] for p in paras}
+        return list(_suffix(symbols, area, clause, by_doc))
+    raise ValueError(f"Kiểm tra ký hiệu tài liệu không hợp lệ: {check!r}")
+
+
 @rule("TEXT_DOC_SYMBOL", V)
 def text_doc_symbol(ctx: RuleContext, clause: Clause):
     if not ctx.profile.product_symbol or not ctx.profile.industry_code:
         raise NeedEvidence("chưa khai ký hiệu sản phẩm hoặc mã ngành")
-    files = {f.value["docx"]: f for f in ctx.facts("doc_file")
-             if f.quality == "CLEAN" and f.value["doc_type"] != "TT"}  # unreadable: DOC_READABLE reports; TT: out of scope
-    check = clause.params["check"]
-    if check == "no_groups":
-        yield from _no_groups(ctx, clause, files)
-    elif check == "suffix":
-        yield from _suffix(ctx, clause, files)
-    else:
-        raise ValueError(f"Kiểm tra ký hiệu tài liệu không hợp lệ: {check!r}")
+    yield from text_doc_symbol_violations(clause, ctx.facts("doc_file"), ctx.facts("doc_symbol"),
+                                          ctx.facts("doc_para"))

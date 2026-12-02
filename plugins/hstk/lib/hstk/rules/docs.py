@@ -76,18 +76,16 @@ def _label(f: Fact) -> str:
     return f"{f.value['code']} {f.value['doc_suffix']}"
 
 
-@rule("COVER_SYMBOL_MATCH_BODY", V)
-def cover_symbol_match_body(ctx: RuleContext, clause: Clause):
-    paras = _paragraphs(ctx)
-    files = [f for f in ctx.facts("doc_file") if f.quality == "CLEAN"]
-    symbols: dict[str, list[Fact]] = {}
-    for s in ctx.facts("doc_symbol"):
-        symbols.setdefault(s.locator.document, []).append(s)
+def cover_symbol_violations(files: list[Fact], symbols: dict[str, list[Fact]],
+                            paras: dict[tuple[str, int], Fact]) -> list[Violation]:
+    """The violations of COVER_SYMBOL_MATCH_BODY: files are the CLEAN doc_file facts, symbols the doc_symbol
+    facts by document, paras the doc_para facts by (document, paragraph). Pure, so the seeding tool shares it."""
+    out: list[Violation] = []
     for cover in (f for f in files if f.value["role"] == "cover"):
         doc, doc_type = cover.value["docx"], cover.value["doc_type"]
         mine = symbols.get(doc, [])
         if not mine:
-            yield Violation(f"{doc}: bìa không ghi mã hiệu, ký hiệu tài liệu.", [cover])
+            out.append(Violation(f"{doc}: bìa không ghi mã hiệu, ký hiệu tài liệu.", [cover]))
             continue
         distinct = {}
         for s in mine:
@@ -96,7 +94,7 @@ def cover_symbol_match_body(ctx: RuleContext, clause: Clause):
             parts = "; ".join(
                 f"«{_label(group[0])}» ở " + ", ".join(f"đoạn {s.locator.paragraph}" for s in group)
                 for group in distinct.values())
-            yield Violation(f"{doc}: các ký hiệu trên bìa không giống nhau: {parts}.", mine)
+            out.append(Violation(f"{doc}: các ký hiệu trên bìa không giống nhau: {parts}.", mine))
             continue
         bodies = [f.value["docx"] for f in files
                   if f.value["role"] == "body" and f.value["doc_type"] == doc_type]
@@ -109,6 +107,16 @@ def cover_symbol_match_body(ctx: RuleContext, clause: Clause):
             continue
         own = [s for s in body_symbols if _key(s)[1] == nfc(doc_type).casefold()]
         found = ", ".join(f"«{_label(s)}» ({_place(paras, s)})" for s in own) or "thân không ghi ký hiệu của chính nó"
-        yield Violation(
+        out.append(Violation(
             f"{_place(paras, group[0])}: ký hiệu trên bìa «{_label(group[0])}» không có trong thân tài liệu; "
-            f"trong thân: {found}.", group + own)
+            f"trong thân: {found}.", group + own))
+    return out
+
+
+@rule("COVER_SYMBOL_MATCH_BODY", V)
+def cover_symbol_match_body(ctx: RuleContext, clause: Clause):
+    files = [f for f in ctx.facts("doc_file") if f.quality == "CLEAN"]
+    symbols: dict[str, list[Fact]] = {}
+    for s in ctx.facts("doc_symbol"):
+        symbols.setdefault(s.locator.document, []).append(s)
+    yield from cover_symbol_violations(files, symbols, _paragraphs(ctx))
