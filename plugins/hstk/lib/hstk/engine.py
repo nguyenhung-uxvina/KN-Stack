@@ -45,6 +45,8 @@ REGISTRY: dict[str, tuple[RuleFn, str]] = {}
 
 def rule(rule_id: str, version: str) -> Callable[[RuleFn], RuleFn]:
     def deco(fn: RuleFn) -> RuleFn:
+        if rule_id in REGISTRY:
+            raise ValueError(f"Luật {rule_id} đã được đăng ký")
         REGISTRY[rule_id] = (fn, version)
         return fn
 
@@ -105,6 +107,9 @@ def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack])
         run += 1
         try:
             violations = list(entry[0](ctx, clause))
+            for v in violations:
+                if not isinstance(v, Violation):
+                    raise TypeError(f"luật trả về {type(v).__name__}, cần Violation")
         except Exception as exc:  # noqa: BLE001 - isolate faulty rules
             findings.append(_finding(
                 clause, Result.INDETERMINATE, SafeState.NEEDS_RULE_REVIEW,

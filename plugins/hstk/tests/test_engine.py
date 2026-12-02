@@ -171,3 +171,41 @@ def test_load_packs_and_active(tmp_path, monkeypatch):
     monkeypatch.delenv("HSTK_PACK_DIR")
     assert default_pack_dir().name == "rulepacks"
     assert load_active(default_pack_dir()) == ["NOI_BO_WX.json"]
+
+
+def test_generator_rule_raising_midway_is_isolated():
+    @rule("r.gen", "1")
+    def gen(ctx, clause):
+        yield Violation("một phần", [])
+        raise ValueError("vỡ giữa chừng")
+
+    @rule("r.ok", "1")
+    def ok(ctx, clause):
+        yield Violation("Lỗi thật", [])
+
+    res = run_audit(_profile(), [], [_pack(_clause("C1", "r.gen"), _clause("C2", "r.ok"))])
+    c1 = [f for f in res.findings if f.clause_id == "C1"]
+    assert len(c1) == 1
+    assert c1[0].result == Result.INDETERMINATE and c1[0].state == SafeState.NEEDS_RULE_REVIEW
+    assert "r.gen" in c1[0].message and "vỡ giữa chừng" in c1[0].message
+    assert [f.result for f in res.findings if f.clause_id == "C2"] == [Result.FAIL]
+
+
+def test_non_violation_item_is_isolated():
+    @rule("r.str", "1")
+    def bad(ctx, clause):
+        return ["not a violation"]
+
+    res = run_audit(_profile(), [], [_pack(_clause("C1", "r.str"))])
+    (f,) = res.findings
+    assert f.result == Result.INDETERMINATE and f.state == SafeState.NEEDS_RULE_REVIEW
+    assert "r.str" in f.message
+
+
+def test_duplicate_rule_id_rejected():
+    @rule("r.dup", "1")
+    def a(ctx, clause):
+        return []
+
+    with pytest.raises(ValueError, match="r.dup"):
+        rule("r.dup", "2")(a)
