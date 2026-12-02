@@ -206,21 +206,22 @@ def _reference_unmarked(profile, item):
     if not path.is_file():
         raise ValueError(f"không có tệp tham khảo {rel}")
     marker = re.escape(profile.reference_marker)
-    code_re = re.compile(profile.code_regex)
     doc = ezdxf.readfile(str(path))
     extmin, extmax, _, _ = _frame(profile, doc)
     changed = False
     for e in doc.modelspace().query("MTEXT TEXT"):
         plain, _, pt = text_of(e)
-        if not (in_title_block(profile, pt, extmin, extmax) and code_re.search(plain)):
-            continue  # only the code text of the title block carries the marker
+        if not in_title_block(profile, pt, extmin, extmax):
+            continue
         raw = _raw_text(e)
-        new = re.sub(marker, "", re.sub(rf"\s*\(\s*{marker}\s*\)", "", raw))
-        if new != raw:
+        new = re.sub(rf"\s*\(\s*{marker}\s*\)", "", raw)
+        new = re.sub(rf"(?:\s*[-–—]+\s*)?{marker}(?:\s*[-–—]+\s*)?", " ", new, flags=re.IGNORECASE)
+        new = " ".join(new.split()) or " "  # keep the entity so entity counts stay stable
+        if new != raw and re.search(marker, raw, re.IGNORECASE):
             _set_text(e, new)
             changed = True
     if not changed:
-        raise ValueError(f"tệp {rel} không có dấu «{profile.reference_marker}» ở ký hiệu trong ô tên")
+        raise ValueError(f"tệp {rel} không có dấu «{profile.reference_marker}» trong chữ nào của ô tên")
     doc.saveas(path)
     return [_exp("REFERENCE_DOC_MARKED", None, path.relative_to(Path(profile.root).resolve()).as_posix())]
 

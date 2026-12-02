@@ -277,3 +277,20 @@ def test_seed_drops_dwg_from_seeded_profile_and_notes_it(tmp_path):
     assert written["items"] == items
     assert len(written["notes"]) == 1 and "DWG" in written["notes"][0]
     assert _fail_keys(tmp_path / "dst", tmp_path) == _expected_keys(items)
+
+
+def test_seed_reference_unmarked_clears_every_title_block_text(tmp_path):
+    import ezdxf
+
+    src = tmp_path / "src"
+    make_fake_dossier(src)
+    path = src / "tham_khao" / "01_tk.dxf"
+    doc = ezdxf.readfile(str(path))
+    doc.modelspace().add_mtext("Tài liệu tham khảo — không thuộc bộ bản vẽ",
+                               dxfattribs={"char_height": 50, "insert": (4600, 200)})
+    doc.saveas(str(path))
+    (tmp_path / "pre").mkdir()
+    assert _fail_keys(src, tmp_path / "pre") == Counter()  # marked twice: clean
+    items = sd.seed(src, tmp_path / "dst", [CASES["reference_unmarked"]])
+    got = _fail_keys(tmp_path / "dst", tmp_path)
+    assert got == _expected_keys(items) and sum(got.values()) == 1
