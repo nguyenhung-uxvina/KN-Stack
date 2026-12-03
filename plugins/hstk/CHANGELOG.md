@@ -12,6 +12,10 @@
 - Đợt sửa cuối: không tạo niềm tin sai. Điều khoản bị bỏ qua vì bản khai chưa khai được đếm và liệt kê, biểu ngữ báo cả khi luật đã duyệt mà không luật nào cho kết quả; tệp Word chưa khai được liệt kê (init và báo cáo); tài liệu đã khai mà không đọc được làm TEXT_DOC_SYMBOL báo vi phạm, DOSSIER_COMPONENTS nói «có khai nhưng không đọc được»; bìa không có ký hiệu bị báo ở K3.
 - Đợt sửa cuối: lời điều khoản (phạm vi) của K1C, K1D, K2, K2DD, K3, K4, K5A và SHEET_REF_IN_RANGE nói đúng điều mã làm và ghi «cách hiểu của người dựng luật, chờ CEO duyệt»; hai gói sinh lại. Vị trí phát hiện trong tài liệu Word có tệp, phần, «đoạn n» và đoạn trích; `w:tab` giữ là dấu tab để K3 thấy; danh sách tên cũ và mẫu tài liệu vắng bỏ trùng; `documents[].pdf` được kiểm đường dẫn như `docx`.
 - Lưu ý nâng cấp: các tệp `ho_so.json` đã có giữ nguyên `sheet_ref_regex` cũ đã lưu cho tới khi được sinh lại (`init --force` ghi đè cả bản khai) hoặc sửa tay; mẫu mới mới hiểu «tờ n/m»; tệp duyệt cũ không có `clause_sha256` chỉ còn dùng làm mốc so sánh của ấn bản cũ.
+- Kiểm thử không còn phụ thuộc trạng thái duyệt của gói luật trong kho: bộ kiểm thử dựng một bản sao «nguyên trạng» (mọi điều khoản PENDING, mọi nguồn chưa đối chiếu) cho các bài cần trạng thái đó; một bài riêng kiểm tính nhất quán của gói thật ở mọi trạng thái hợp lệ.
+- Đối chiếu nguồn TT05_2026 2026.1 (03/12/2026): 12/12 trích dẫn khớp ảnh trang gốc, nhập bằng `luat verify-import`. CEO duyệt theo lô TT05_2026 2026.1 (9 luật máy, 3 mục kiểm có người) và NOI_BO_WX 2026.2 (22 luật máy, 17 mục kiểm có người); tệp duyệt 2026.1 chuyển vào `approvals/_lich_su/`.
+- Đóng Đợt 2 (03/12/2026): chạy trên một hồ sơ thật dấu T (dữ liệu để ngoài kho). Hồ sơ sạch: 31/31 luật máy chạy, 2 phát hiện ở tài liệu chữ, CEO quyết sửa hồ sơ ở Đợt 3; luật TT05 không có phát hiện. Hồ sơ cấy 11 lỗi (9 lỗi bản vẽ, 2 lỗi Word): 13 phát hiện kỳ vọng, bắt đủ 13, không thừa. Không luật nào phải sửa vì báo sai.
+- Chuyển Đợt 3: câu mô tả SHEET_REF_IN_RANGE và Điều 8 chưa nói hết điều mã làm; yêu cầu đối chiếu nên in khoảng trang cho đoạn vắt qua hai trang; `luat rehash`; các nhóm điều khoản còn lại của Thông tư 05.
 
 ## 0.1.0 — Đợt 1
 
