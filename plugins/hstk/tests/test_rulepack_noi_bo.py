@@ -1,0 +1,147 @@
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+import hstk.rules  # noqa: F401
+from hstk.contracts import ApprovalStatus, CheckKind, RulePack
+from hstk.engine import REGISTRY
+
+PACK = Path(__file__).resolve().parents[1] / "rulepacks" / "NOI_BO_WX.json"
+
+
+def test_pack_valid():
+    text = PACK.read_text(encoding="utf-8")
+    pack = RulePack.model_validate_json(text)
+    machine = [c for c in pack.clauses if c.check_kind == CheckKind.MACHINE]
+    assert len(machine) == 17
+    for c in machine:
+        assert c.rule_id in REGISTRY
+        assert c.clause_id == f"NOI_BO_WX:{c.rule_id}"
+        assert len(c.test_cases) >= 2
+    assert not re.search(r"\d\d\.BM-", text)
+    ids = {c.clause_id for c in pack.clauses}
+    for code in ("A9", "B2", "B3", "C2", "D1", "D7", "E1", "E3", "F1", "F4"):
+        assert f"NOI_BO_WX:HUMAN_{code}" in ids
+    json.loads(text)
+
+
+def test_pack_generator_reproduces_file(tmp_path):
+    import sys
+    sys.path.insert(0, str(PACK.parents[1] / "tools"))
+    import build_noi_bo_pack
+
+    out = tmp_path / "out.json"
+    build_noi_bo_pack.main(out)
+    assert out.read_text(encoding="utf-8").rstrip("\n") == PACK.read_text(encoding="utf-8").rstrip("\n")
+    assert not re.search(r"\d\d\.BM-", Path(build_noi_bo_pack.__file__).read_text(encoding="utf-8"))
+
+
+def test_scopes_state_what_is_checked():
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    by_rule = {c.rule_id: c for c in pack.clauses if c.rule_id}
+    t, line = by_rule["TEXT_HEIGHT_STANDARD"], by_rule["LINE_STYLE_STANDARD"]
+    assert "Chữ ngoài khoảng kiểm không được luật này kiểm." in t.scope
+    assert "Chữ ngoài khoảng kiểm không được luật này kiểm." in t.source_quote
+    assert "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm." in line.scope
+    assert "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm." in line.source_quote
+
+
+def test_every_test_case_names_an_existing_test():
+    tests_dir = Path(__file__).resolve().parent
+    defined = set()
+    for p in tests_dir.glob("test_*.py"):
+        defined |= set(re.findall(r"^def (test_\w+)\(", p.read_text(encoding="utf-8"), re.MULTILINE))
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    missing = [(c.clause_id, tc["name"]) for c in pack.clauses for tc in c.test_cases
+               if tc["name"].split("[", 1)[0] not in defined]
+    assert missing == []
+
+
+def test_active_json_is_gone():
+    import hstk.rulepack
+
+    assert not (PACK.parent / "active.json").exists()
+    assert not hasattr(hstk.rulepack, "load_active")
+
+
+APPROVALS = PACK.parent / "approvals" / "NOI_BO_WX.json"
+
+
+def _builder():
+    import sys
+    sys.path.insert(0, str(PACK.parents[1] / "tools"))
+    import build_noi_bo_pack
+    return build_noi_bo_pack
+
+
+def _write_approvals(path, decisions, edition="2026.1"):
+    path.write_text(json.dumps({"pack_id": "NOI_BO_WX", "edition": edition, "decisions": decisions},
+                               ensure_ascii=False), encoding="utf-8")
+
+
+def _decision(cid, status="APPROVED"):
+    return {"clause_id": cid, "status": status, "approved_by": "CEO", "decided_on": "2026-12-02", "note": "x"}
+
+
+def test_pack_status_equals_recorded_decisions():
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    decisions = {d["clause_id"]: d for d in json.loads(APPROVALS.read_text(encoding="utf-8"))["decisions"]}
+    for c in pack.clauses:
+        d = decisions.get(c.clause_id)
+        if d is None:
+            assert c.approval_status == ApprovalStatus.PENDING and c.approved_by is None
+        else:
+            assert c.approval_status.value == d["status"]
+            assert c.approved_by == f"{d['approved_by']}, {d['decided_on']}"
+
+
+def test_ceo_approved_whole_pack_on_2026_12_02():
+    data = json.loads(APPROVALS.read_text(encoding="utf-8"))
+    pack = RulePack.model_validate_json(PACK.read_text(encoding="utf-8"))
+    assert (data["pack_id"], data["edition"]) == (pack.pack_id, pack.edition)
+    ids = [d["clause_id"] for d in data["decisions"]]
+    assert ids == sorted(ids) and set(ids) == {c.clause_id for c in pack.clauses} and len(ids) == 34
+    for d in data["decisions"]:
+        assert (d["status"], d["approved_by"], d["decided_on"]) == ("APPROVED", "CEO", "2026-12-02")
+
+
+def test_generator_without_approvals_file_is_all_pending(tmp_path):
+    pack = _builder().build(tmp_path / "khong_co.json")
+    assert len(pack["clauses"]) == 34
+    assert all(c["approval_status"] == "PENDING" and c["approved_by"] is None for c in pack["clauses"])
+
+
+def test_generator_unknown_clause_fails(tmp_path):
+    f = tmp_path / "a.json"
+    _write_approvals(f, [_decision("NOI_BO_WX:KHONG_CO")])
+    with pytest.raises(ValueError, match="KHONG_CO"):
+        _builder().build(f)
+
+
+def test_generator_edition_mismatch_fails(tmp_path):
+    f = tmp_path / "a.json"
+    _write_approvals(f, [_decision("NOI_BO_WX:FRAME_PRESENT")], edition="2027.1")
+    with pytest.raises(ValueError, match="2027.1"):
+        _builder().build(f)
+
+
+def test_generator_rejected_decision_yields_rejected(tmp_path):
+    f = tmp_path / "a.json"
+    _write_approvals(f, [_decision("NOI_BO_WX:FRAME_PRESENT", "REJECTED"), _decision("NOI_BO_WX:TREE_READABLE")])
+    by_id = {c["clause_id"]: c for c in _builder().build(f)["clauses"]}
+    assert by_id["NOI_BO_WX:FRAME_PRESENT"]["approval_status"] == "REJECTED"
+    assert by_id["NOI_BO_WX:TREE_READABLE"]["approval_status"] == "APPROVED"
+    assert by_id["NOI_BO_WX:TREE_READABLE"]["approved_by"] == "CEO, 2026-12-02"
+    assert by_id["NOI_BO_WX:HUMAN_A9"]["approval_status"] == "PENDING"
+
+
+def test_load_packs_ignores_approvals_folder(tmp_path):
+    import shutil
+    from hstk.rulepack import load_packs
+
+    shutil.copytree(PACK.parent, tmp_path / "p")
+    assert (tmp_path / "p" / "approvals" / "NOI_BO_WX.json").is_file()
+    packs = load_packs(tmp_path / "p", ["NOI_BO_WX.json"])
+    assert [p.pack_id for p in packs] == ["NOI_BO_WX"]

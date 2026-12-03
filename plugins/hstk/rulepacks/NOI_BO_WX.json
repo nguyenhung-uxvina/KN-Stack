@@ -1,0 +1,1058 @@
+{
+  "pack_id": "NOI_BO_WX",
+  "pack_title": "Gói luật nội bộ Workshop X cho hồ sơ bản vẽ",
+  "edition": "2026.1",
+  "owner": "Workshop X",
+  "clauses": [
+    {
+      "clause_id": "NOI_BO_WX:FILESET_COMPLETE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Đủ tệp DXF và PDF cho mọi tờ trong cây; số tờ liền từ 1; không trùng số tờ",
+      "check_kind": "MACHINE",
+      "rule_id": "FILESET_COMPLETE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "sheet_file",
+        "tree_sheet"
+      ],
+      "params": {},
+      "source_quote": "Số DXF = số PDF = số tờ trong JSON; tiền tố liền số",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_defect_gives_one_finding[missing_pdf]",
+          "expected": "FAIL",
+          "description": "Tờ 3 thiếu PDF"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        },
+        {
+          "name": "test_duplicate_sheet_flagged",
+          "expected": "FAIL",
+          "description": "Hai DXF cùng số tờ"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:FRAME_PRESENT",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Mọi tờ có khung in nhận ra được khổ giấy",
+      "check_kind": "MACHINE",
+      "rule_id": "FRAME_PRESENT",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "frame"
+      ],
+      "params": {},
+      "source_quote": "Mỗi tờ phải có khung in nhận ra được khổ giấy.",
+      "source_verified": "Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục A1/A2 (phán quyết của người điều phối, chờ CEO duyệt)",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_defect_gives_one_finding[no_frame]",
+          "expected": "FAIL",
+          "description": "Tờ 2 không có khung"
+        },
+        {
+          "name": "test_ambiguous_paper_flagged",
+          "expected": "FAIL",
+          "description": "Khung không rõ khổ giấy"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:TREE_READABLE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "JSON cây sản phẩm đọc được và đúng sơ đồ",
+      "check_kind": "MACHINE",
+      "rule_id": "TREE_READABLE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "JSON cây sản phẩm phải đọc được và đúng sơ đồ.",
+      "source_verified": "Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục A1/A2 (phán quyết của người điều phối, chờ CEO duyệt)",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_no_tree_gives_needs_evidence",
+          "expected": "FAIL",
+          "description": "Thiếu tệp cây"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:TITLE_BLOCK_MATCH_TREE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Ô tên khớp cây: ký hiệu, tên, tờ, số tờ, khổ giấy",
+      "check_kind": "MACHINE",
+      "rule_id": "TITLE_BLOCK_MATCH_TREE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "title_block",
+        "frame",
+        "tree_sheet"
+      ],
+      "params": {},
+      "source_quote": "Ký hiệu, tên, Tờ / Số tờ, khổ giấy khớp JSON",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A2",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_title_block_mismatch",
+          "expected": "FAIL",
+          "description": "Tên tờ 2 khác cây"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:CODE_REF_IN_TREE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Mọi ký hiệu dẫn chiếu có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
+      "check_kind": "MACHINE",
+      "rule_id": "CODE_REF_IN_TREE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "tree_code"
+      ],
+      "params": {},
+      "source_quote": "Mọi ký hiệu trên bản vẽ có trong cây sản phẩm",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A3",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_code_ref_unknown_flagged",
+          "expected": "FAIL",
+          "description": "Ký hiệu lạ"
+        },
+        {
+          "name": "test_code_ref_variant_suffix_passes",
+          "expected": "PASS",
+          "description": "Hậu tố biến thể có gốc trong cây"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:SHEET_REF_IN_RANGE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Dẫn chiếu «tờ n» nằm trong phạm vi 1 đến số tờ",
+      "check_kind": "MACHINE",
+      "rule_id": "SHEET_REF_IN_RANGE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "sheet_file"
+      ],
+      "params": {},
+      "source_quote": "Trỏ đúng tờ, đúng vị trí hiện hành",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A4",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_defect_gives_one_finding[bad_sheet_ref]",
+          "expected": "FAIL",
+          "description": "Dẫn chiếu tờ 9"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:ABSENT_DOC_REF",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Không dẫn chiếu tài liệu không có trong hồ sơ",
+      "check_kind": "MACHINE",
+      "rule_id": "ABSENT_DOC_REF",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "text"
+      ],
+      "params": {},
+      "source_quote": "Tài liệu được dẫn có trong hồ sơ",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A5",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_defect_gives_one_finding[absent_doc_ref]",
+          "expected": "FAIL",
+          "description": "Dẫn tài liệu vắng"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:RETIRED_TERM_ABSENT",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Không còn tên gọi cũ trong danh sách tên cũ",
+      "check_kind": "MACHINE",
+      "rule_id": "RETIRED_TERM_ABSENT",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "text"
+      ],
+      "params": {},
+      "source_quote": "Không còn tên gọi đã đổi",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A6",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_defect_gives_one_finding[retired_term]",
+          "expected": "FAIL",
+          "description": "Còn tên cũ ở tờ 2"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:TEXT_HEIGHT_STANDARD",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc định trên 2,0 đến 4,6 mm) phải thuộc cỡ chuẩn; tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.",
+      "check_kind": "MACHINE",
+      "rule_id": "TEXT_HEIGHT_STANDARD",
+      "severity": "MINOR",
+      "required_fact_kinds": [
+        "text",
+        "title_block"
+      ],
+      "params": {},
+      "source_quote": "Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc định trên 2,0 đến 4,6 mm) phải thuộc cỡ chuẩn; tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A7; điều khoản viết lại theo phạm vi luật máy thực kiểm (phán quyết của người điều phối, chờ CEO duyệt)",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_defect_gives_one_finding[odd_text_height]",
+          "expected": "FAIL",
+          "description": "Chữ cỡ lẻ 3,0 mm"
+        },
+        {
+          "name": "test_bom_sheet_text_height_skipped",
+          "expected": "PASS",
+          "description": "Tờ bảng kê được bỏ qua"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:LINE_STYLE_STANDARD",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.",
+      "check_kind": "MACHINE",
+      "rule_id": "LINE_STYLE_STANDARD",
+      "severity": "MINOR",
+      "required_fact_kinds": [
+        "line_style"
+      ],
+      "params": {},
+      "source_quote": "Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A7; điều khoản viết lại theo phạm vi luật máy thực kiểm (phán quyết của người điều phối, chờ CEO duyệt)",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_line_style_wrong_dash_flagged",
+          "expected": "FAIL",
+          "description": "Đoạn nét lệch chuẩn"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Lớp nét khuất đúng chuẩn"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:PDF_SIZE_MATCH_FRAME",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Khổ trang PDF đúng khổ và chiều của khung",
+      "check_kind": "MACHINE",
+      "rule_id": "PDF_SIZE_MATCH_FRAME",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "pdf_page",
+        "frame"
+      ],
+      "params": {},
+      "source_quote": "Khổ đúng chiều khung; PDF khớp DXF hiện hành",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A8",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_defect_gives_one_finding[wrong_pdf_size]",
+          "expected": "FAIL",
+          "description": "PDF tờ 1 sai khổ"
+        },
+        {
+          "name": "test_clean_dossier_no_findings",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:BOM_ROW_MATCH_TREE",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Từng dòng bảng kê khớp cây: số dòng, tên, ký hiệu, số lượng, vị trí, chú thích",
+      "check_kind": "MACHINE",
+      "rule_id": "BOM_ROW_MATCH_TREE",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "bom_row",
+        "tree_bom_row"
+      ],
+      "params": {},
+      "source_quote": "Khổ, vị trí, ký hiệu, tên, số lượng, chú thích khớp JSON",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục B1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_bom_qty_mismatch",
+          "expected": "FAIL",
+          "description": "Số lượng dòng 1 khác cây"
+        },
+        {
+          "name": "test_bom_row_count_mismatch",
+          "expected": "FAIL",
+          "description": "Thiếu một dòng so với cây"
+        },
+        {
+          "name": "test_clean_still_clean",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:COMBINED_ENTITY_COUNT",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Số thực thể từng ô của bộ gộp bằng tờ riêng; không thực thể nằm ngoài ô",
+      "check_kind": "MACHINE",
+      "rule_id": "COMBINED_ENTITY_COUNT",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "combined_total",
+        "entity_count"
+      ],
+      "params": {
+        "requires_profile": "combined"
+      },
+      "source_quote": "Tổng các tờ = bộ gộp",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục C1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_combined_extra_entity",
+          "expected": "FAIL",
+          "description": "Thừa một thực thể ở ô 1"
+        },
+        {
+          "name": "test_combined_unassigned_entity",
+          "expected": "FAIL",
+          "description": "Thực thể ngoài mọi ô"
+        },
+        {
+          "name": "test_clean_still_clean",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:COMBINED_PDF_MATCH",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "PDF bộ gộp đủ trang theo số tờ và từng trang trùng PDF tờ riêng",
+      "check_kind": "MACHINE",
+      "rule_id": "COMBINED_PDF_MATCH",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "combined_pdf",
+        "sheet_file"
+      ],
+      "params": {
+        "requires_profile": "combined"
+      },
+      "source_quote": "Số trang = số tờ; từng trang trùng PDF tờ riêng",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục C3",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_combined_pdf_short",
+          "expected": "FAIL",
+          "description": "Thiếu một trang"
+        },
+        {
+          "name": "test_combined_pdf_mismatch_pages",
+          "expected": "FAIL",
+          "description": "Trang 2 không trùng"
+        },
+        {
+          "name": "test_clean_still_clean",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:COMBINED_DWG_ROUNDTRIP",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "DWG chuyển ngược ra DXF khớp số thực thể theo loại với bộ gộp",
+      "check_kind": "MACHINE",
+      "rule_id": "COMBINED_DWG_ROUNDTRIP",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "dwg_roundtrip"
+      ],
+      "params": {
+        "requires_profile": "combined.dwg"
+      },
+      "source_quote": "Chuyển ngược ra DXF khớp số thực thể theo loại",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục C4",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_dwg_roundtrip_differs",
+          "expected": "FAIL",
+          "description": "Số thực thể theo loại lệch"
+        },
+        {
+          "name": "test_dwg_unavailable_needs_evidence",
+          "expected": "FAIL",
+          "description": "Thiếu ODA File Converter: không kết luận được, kết quả NEEDS_EVIDENCE"
+        },
+        {
+          "name": "test_clean_with_dwg_roundtrip",
+          "expected": "PASS",
+          "description": "Chuyển ngược khớp"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:NO_TEMP_DIRS",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Không còn thư mục tạm của bộ chuyển DWG trong hồ sơ",
+      "check_kind": "MACHINE",
+      "rule_id": "NO_TEMP_DIRS",
+      "severity": "MINOR",
+      "required_fact_kinds": [
+        "sheet_file"
+      ],
+      "params": {},
+      "source_quote": "Không còn thư mục tạm `_oda_in`, `_oda_out`",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục C5",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_temp_dir_flagged",
+          "expected": "FAIL",
+          "description": "Còn thư mục _oda_out"
+        },
+        {
+          "name": "test_clean_still_clean",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:REFERENCE_DOC_MARKED",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "Tài liệu tham khảo ghi rõ dấu hiệu tham khảo trong ô tên và không mang ký hiệu của bộ bản vẽ",
+      "check_kind": "MACHINE",
+      "rule_id": "REFERENCE_DOC_MARKED",
+      "severity": "MAJOR",
+      "required_fact_kinds": [
+        "tree_sheet"
+      ],
+      "params": {},
+      "source_quote": "Ghi rõ «Tài liệu tham khảo — không thuộc bộ bản vẽ»; không mang ký hiệu, số tờ của bộ bản vẽ; tên gọi hiện hành",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục E2",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_reference_unmarked",
+          "expected": "FAIL",
+          "description": "Ô tên thiếu dấu hiệu tham khảo"
+        },
+        {
+          "name": "test_reference_uses_tree_code_with_suffix",
+          "expected": "FAIL",
+          "description": "Mang ký hiệu của bộ bản vẽ"
+        },
+        {
+          "name": "test_clean_still_clean",
+          "expected": "PASS",
+          "description": "Hồ sơ giả sạch"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_A9",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "A9: Chữ không tràn ô, không đè nét; tiêu đề không trùng ô tên",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MINOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Chữ không tràn ô, không đè nét; tiêu đề không trùng ô tên",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục A9",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_B2",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "B2: Đúng quy ước mục 2.3 dòng 18",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Đúng quy ước mục 2.3 dòng 18",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục B2",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_B3",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "B3: Số trên bản vẽ lắp khớp bảng kê",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Số trên bản vẽ lắp khớp bảng kê",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục B3",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_C2",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "C2: Không kích thước nào thiếu khối",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MINOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Không kích thước nào thiếu khối",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục C2",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D1",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "D1: Mọi ký hiệu có trong cây sản phẩm; ký hiệu tài liệu thống nhất",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Mọi ký hiệu có trong cây sản phẩm; ký hiệu tài liệu thống nhất",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D2",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "D2: Trùng tên trên bản vẽ; không còn tên cũ",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Trùng tên trên bản vẽ; không còn tên cũ",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D2",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D3",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "D3: Số tờ bản vẽ, số vị trí, số lượng, kích thước khớp bản vẽ và bảng kê",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Số tờ bản vẽ, số vị trí, số lượng, kích thước khớp bản vẽ và bảng kê",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D3",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D4",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "D4: Hình lấy từ bản vẽ là bản hiện hành; chú thích hình ghi đúng ký hiệu",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Hình lấy từ bản vẽ là bản hiện hành; chú thích hình ghi đúng ký hiệu",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D4",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D5",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "D5: Mục lục, danh mục hình, bảng đã cập nhật; số trang đúng",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Mục lục, danh mục hình, bảng đã cập nhật; số trang đúng",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D5",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D6",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "D6: Xuất sau lần sửa cuối; nội dung trùng .docx; số trang ghi trong danh mục",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Xuất sau lần sửa cuối; nội dung trùng .docx; số trang ghi trong danh mục",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D6",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D7",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "D7: TTKT, ĐKKT, TMKT thống nhất nhau về thông số và tên gọi",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "TTKT, ĐKKT, TMKT thống nhất nhau về thông số và tên gọi",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục D7",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_E1",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "E1: Đủ bìa theo yêu cầu; ký hiệu trùng tài liệu; trang ngoài và trang phê duyệt trùng nhau",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Đủ bìa theo yêu cầu; ký hiệu trùng tài liệu; trang ngoài và trang phê duyệt trùng nhau",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục E1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_E3",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "E3: Tên tệp, phiên bản, số trang, trạng thái đúng thực tế; «Việc còn lại» cập nhật",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Tên tệp, phiên bản, số trang, trạng thái đúng thực tế; «Việc còn lại» cập nhật",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục E3",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F1",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "F1: Mỗi tài liệu chỉ còn một bản hiện hành; bản cũ chuyển ra thư mục lưu",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Mỗi tài liệu chỉ còn một bản hiện hành; bản cũ chuyển ra thư mục lưu",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục F1",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F2",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "F2: Thư mục theo dõi, sao lưu, mốc không đưa vào hồ sơ trình",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Thư mục theo dõi, sao lưu, mốc không đưa vào hồ sơ trình",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục F2",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F3",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "F3: Bỏ dấu nháp, tệp `_NHAP` sau khi duyệt",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Bỏ dấu nháp, tệp `_NHAP` sau khi duyệt",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục F3",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F4",
+      "issuing_authority": "Workshop X",
+      "standard_code": "WX-HSTK",
+      "edition": "2026.1",
+      "effective_date": "2026-12-02",
+      "scope": "F4: Mọi điểm trong báo cáo rà soát đã đóng hoặc có quyết định của CEO",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "Mọi điểm trong báo cáo rà soát đã đóng hoặc có quyết định của CEO",
+      "source_verified": "BAI_HOC_VA_DANH_MUC_KIEM_TRA_HO_SO_2026-12-02.md, Phần 3, mục F4",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-02"
+    }
+  ]
+}

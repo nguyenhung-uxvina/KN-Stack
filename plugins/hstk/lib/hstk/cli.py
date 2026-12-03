@@ -1,0 +1,217 @@
+"""Command line: python -m hstk init|audit|waive."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from hstk.profile import (PROFILE_DIR, PROFILE_FILE, DossierProfile, draft_profile,
+                          load_profile, profile_problems, save_profile)
+from hstk.report import counts, status_lines, validate_run_id, write_run
+from hstk.waivers import WAIVER_FILE, add_waiver, apply_waivers, load_waivers
+
+
+class CliError(Exception):
+    """A user-facing problem: printed as one Vietnamese line, exit code 2."""
+
+
+class ProfileError(CliError):
+    def __init__(self, problems: list[str]):
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+def _oneline(exc: Exception, limit: int = 300) -> str:
+    return " ".join(str(exc).split())[:limit]
+
+
+def _read_profile(root: Path) -> DossierProfile:
+    path = root / PROFILE_DIR / PROFILE_FILE
+    try:
+        return load_profile(root)
+    except FileNotFoundError:
+        raise CliError(f"Không thấy bản khai khuôn {path}. Chạy `python -m hstk init <thư mục hồ sơ>` "
+                       "để tạo bản nháp.") from None
+    except (ValueError, OSError) as exc:  # ValueError covers JSON and pydantic validation errors
+        raise CliError(f"Bản khai khuôn {path} không đọc được hoặc không hợp lệ: {_oneline(exc)}") from None
+
+
+def _read_waivers(root: Path):
+    try:
+        return load_waivers(root)
+    except (ValueError, OSError) as exc:
+        raise CliError(f"Tệp quyết định {root / WAIVER_FILE} không đọc được hoặc không hợp lệ "
+                       f"(giu_nguyen.json): {_oneline(exc)}") from None
+
+
+def _read_packs(profile: DossierProfile):
+    from hstk.rulepack import default_pack_dir, load_packs
+
+    pack_dir = default_pack_dir()
+    packs = []
+    for name in profile.active_packs:
+        try:
+            packs += load_packs(pack_dir, [name])
+        except FileNotFoundError:
+            raise CliError(f"Không tìm thấy gói luật {name} trong {pack_dir}.") from None
+        except (ValueError, OSError) as exc:
+            raise CliError(f"Gói luật {name} trong {pack_dir} không đọc được hoặc không hợp lệ: "
+                           f"{_oneline(exc)}") from None
+    return packs
+
+
+def _read_tied_profile(root: Path) -> DossierProfile:
+    """The profile of root, refused when its stored root points at another folder."""
+    profile = _read_profile(root)
+    stored = Path(profile.root).resolve()
+    if os.path.normcase(str(stored)) != os.path.normcase(str(root)):
+        raise CliError(f"Thư mục hồ sơ đang chạy ({root}) khác giá trị root trong ho_so.json ({stored}). "
+                       "Sửa root trong ho_so.json hoặc chạy `python -m hstk init --force <thư mục>`.")
+    return profile
+
+
+def run(root: Path, run_id: str):
+    """Full audit pipeline; writes only under <root>/_hstk/. Raises CliError for user-facing problems."""
+    try:
+        validate_run_id(run_id)
+    except ValueError as exc:
+        raise CliError(str(exc)) from None
+    root = Path(root).resolve()
+    profile = _read_tied_profile(root)
+    problems = profile_problems(profile)
+    if problems:
+        raise ProfileError(problems)
+    import hstk.rules  # noqa: F401 - registers the rules
+    from hstk.engine import run_audit
+    from hstk.extract import extract_all
+
+    packs = _read_packs(profile)
+    waivers = _read_waivers(root)
+    facts = extract_all(profile)
+    result = run_audit(profile, facts, packs)
+    result.findings = apply_waivers(result.findings, waivers)
+    paths = write_run(profile, facts, result, run_id, packs, waivers)
+    return profile, result, packs, paths
+
+
+def _root(arg: str) -> Path | None:
+    p = Path(arg)
+    if not p.is_dir():
+        print(f"Không tìm thấy thư mục hồ sơ: {arg}")
+        return None
+    return p.resolve()
+
+
+def _cmd_init(args) -> int:
+    root = _root(args.root)
+    if root is None:
+        return 2
+    path = root / PROFILE_DIR / PROFILE_FILE
+    if path.exists() and not args.force:
+        print(f"Bản khai khuôn đã có: {path} (dùng --force để ghi đè).")
+        profile: DossierProfile = _read_profile(root)
+    else:
+        profile = draft_profile(root)
+        save_profile(profile)
+        print(f"Đã ghi bản khai nháp: {path}")
+    problems = profile_problems(profile)
+    print("Các trường còn trống hoặc chưa xác nhận:" if problems else "Bản khai đã đủ.")
+    for line in problems:
+        print(f"- {line}")
+    return 0
+
+
+def _cmd_audit(args) -> int:
+    root = _root(args.root)
+    if root is None:
+        return 2
+    run_id = args.run_id if args.run_id is not None else datetime.now().strftime("%Y%m%d-%H%M")
+    try:
+        profile, result, packs, paths = run(root, run_id)
+    except ProfileError as exc:
+        print("Bản khai khuôn chưa đạt, không chạy rà soát:")
+        for line in exc.problems:
+            print(f"- {line}")
+        return 2
+    for line in status_lines(counts(result, packs, profile.mark), result.clauses_run):
+        print(line)
+    print(f"Báo cáo: {paths['report']}")
+    return 0
+
+
+def _latest_finding_ids(root: Path) -> tuple[str | None, set[str]]:
+    """(name, finding ids) of the most recently written phat_hien/*.jsonl; (None, set()) if there is none."""
+    runs = sorted((p for p in (root / PROFILE_DIR / "phat_hien").glob("*.jsonl") if p.is_file()),
+                  key=lambda p: (p.stat().st_mtime, p.name))
+    if not runs:
+        return None, set()
+    ids: set[str] = set()
+    for line in runs[-1].read_text(encoding="utf-8").splitlines():
+        try:
+            ids.add(json.loads(line)["finding_id"])
+        except (ValueError, KeyError, TypeError):
+            continue
+    return runs[-1].name, ids
+
+
+def _cmd_waive(args) -> int:
+    root = _root(args.root)
+    if root is None:
+        return 2
+    if not args.finding_id.strip() or not args.reason.strip():
+        raise CliError("Cần có mã phát hiện và lý do (--reason) không để trống.")
+    _read_tied_profile(root)
+    fid = args.finding_id.strip()
+    try:
+        latest, known = _latest_finding_ids(root)
+    except OSError:
+        latest, known = None, set()
+    if latest is None:
+        print(f"Cảnh báo: chưa có kết quả rà soát nào trong {PROFILE_DIR}/phat_hien nên không đối chiếu được mã {fid}.")
+    elif fid not in known:
+        print(f"Cảnh báo: mã {fid} không có trong lần rà soát gần nhất ({latest}); "
+              "quyết định vẫn được ghi nhưng có thể không khớp phát hiện nào.")
+    try:
+        w = add_waiver(root, args.finding_id.strip(), args.reason.strip())
+    except (ValueError, OSError) as exc:
+        raise CliError(f"Không ghi được tệp quyết định {root / WAIVER_FILE} (giu_nguyen.json): "
+                       f"{_oneline(exc)}") from None
+    print(f"Đã ghi quyết định giữ nguyên cho {w.finding_id} ({w.decided_by}, {w.decided_on}).")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    parser = argparse.ArgumentParser(prog="hstk", description="Rà soát hồ sơ thiết kế bằng luật xác định.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("init", help="ghi bản khai nháp")
+    p.add_argument("root")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=_cmd_init)
+    p = sub.add_parser("audit", help="chạy rà soát")
+    p.add_argument("root")
+    p.add_argument("--run-id")
+    p.set_defaults(func=_cmd_audit)
+    p = sub.add_parser("waive", help="ghi quyết định giữ nguyên")
+    p.add_argument("root")
+    p.add_argument("finding_id")
+    p.add_argument("--reason", required=True)
+    p.set_defaults(func=_cmd_waive)
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except CliError as exc:
+        print(exc)
+        return 2
+    except Exception as exc:  # last resort: one Vietnamese line; HSTK_DEBUG=1 shows the traceback
+        if os.environ.get("HSTK_DEBUG") == "1":
+            raise
+        print(f"Lỗi không lường trước: {type(exc).__name__}: {_oneline(exc)}")
+        return 2
