@@ -61,7 +61,7 @@ def test_cli_unknown_folder(tmp_path, capsys):
     assert capsys.readouterr().out.strip()
 
 
-BANNER = ("CHƯA CÓ LUẬT NÀO CHẠY — 17 luật máy và 17 mục kiểm có người chưa được duyệt. "
+BANNER = ("CHƯA CÓ LUẬT NÀO CHẠY — 22 luật máy và 17 mục kiểm có người chưa được duyệt. "
           "Kết quả dưới đây không nói lên hồ sơ đạt hay không.")
 PARTIAL = "1 luật máy chưa được duyệt nên chưa chạy; 1 mục kiểm có người chưa được duyệt"
 
@@ -195,9 +195,10 @@ def test_cli_vietnamese_path_and_cp1252_console(tmp_path):
     lib = Path(__file__).resolve().parents[1] / "lib"
     env = {**os.environ, "PYTHONIOENCODING": "cp1252",
            "HSTK_PACK_DIR": str(approved_pack_dir(tmp_path)),
+           "HSTK_ODA": str(tmp_path / "khong_co_oda.exe"),
            "PYTHONPATH": str(lib) + os.pathsep + os.environ.get("PYTHONPATH", "")}
     r = subprocess.run([sys.executable, "-m", "hstk", "audit", str(root), "--run-id", "v"],
-                       env=env, capture_output=True, timeout=300)
+                       env=env, capture_output=True, timeout=300, stdin=subprocess.DEVNULL)
     assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
     assert b"UnicodeEncodeError" not in r.stderr
     assert (root / "_hstk" / "bao_cao" / "AUDIT_v.md").is_file()
@@ -338,3 +339,17 @@ def test_waive_without_profile_is_an_error(tmp_path, capsys):
     (tmp_path / "d").mkdir()
     assert main(["waive", str(tmp_path / "d"), "abc", "--reason", "r"]) == 2
     assert "ho_so.json" in capsys.readouterr().out
+
+
+def test_cli_audit_report_lists_clauses_not_applicable_without_documents(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "d"
+    make_fake_dossier(root)  # no documents declared: the five document clauses cannot apply
+    _approved(tmp_path, monkeypatch)
+    assert main(["audit", str(root), "--run-id", "na"]) == 0
+    text = (root / "_hstk" / "bao_cao" / "AUDIT_na.md").read_text(encoding="utf-8")
+    section = text[text.index("## Điều khoản không áp dụng vì bản khai hồ sơ chưa khai"):]
+    section = section[: section.find(chr(10) + "## ", 5)]
+    for rule_id in ("DOC_READABLE", "DOC_CODE_IN_TREE", "DOC_RETIRED_TERM_ABSENT", "DOC_ABSENT_DOC_REF",
+                    "COVER_SYMBOL_MATCH_BODY"):
+        assert f"NOI_BO_WX:{rule_id} — chưa khai «documents»" in section
+    assert "không áp dụng vì bản khai chưa khai: " in capsys.readouterr().out

@@ -63,9 +63,9 @@ def test_counts_machine_human_and_pending(tmp_path):
     assert c.machine_open == len(_fails(result)) >= 1
     assert c.human_open == 17 == len(result.human_items)
     assert c.pending_machine == 0
-    # a pack with every clause PENDING: all 17 machine clauses reported as not yet run
+    # a pack with every clause PENDING: all 22 machine clauses reported as not yet run
     pending = counts(result, _packs(pending_pack_dir(tmp_path / "pp")), "T")
-    assert pending.pending_machine == 17 and pending.pending_human == 17
+    assert pending.pending_machine == 22 and pending.pending_human == 17
     assert c.pending_human == 0
 
 
@@ -127,3 +127,53 @@ def test_summary_label_names_broken_rules():
 
     line = summary_lines(Counts(0, 0, 0, 2, 0))[0]
     assert "Điều khoản chưa có luật hoặc luật lỗi: 2" in line
+
+
+# ---- B1: the report shows what was not applicable, and warns when nothing was checked -------------
+
+def _clause_with(base: Clause, cid: str, **params) -> Clause:
+    data = base.model_dump(mode="json")
+    return Clause.model_validate({**data, "clause_id": cid, "params": {**data["params"], **params}})
+
+
+def test_totals_and_section_list_not_applicable_clauses(tmp_path):
+    from hstk.report import banner, status_lines
+
+    packs = _packs(approved_pack_dir(tmp_path))
+    base = packs[0].clauses[0]
+    na = [(_clause_with(base, "C:NA1", requires_profile="documents"), "documents"),
+          (_clause_with(base, "C:NA2", requires_profile="combined"), "combined")]
+    result = AuditResult([], [], [], 3, na, 3, 1)
+    c = counts(result, packs, "T")
+    assert c.not_applicable == 2
+    assert "Điều khoản không áp dụng vì bản khai chưa khai: 2" in status_lines(c, result.clauses_run)[0]
+    assert banner(c, result.clauses_run) is None  # one clause did produce a result
+    md = render_markdown(make_fake_dossier(tmp_path / "d"), result, "r", packs, [])
+    section = md[md.index("## Điều khoản không áp dụng vì bản khai hồ sơ chưa khai"):]
+    section = section[: section.find(chr(10) + "## ", 5)]
+    assert "C:NA1" in section and "«documents»" in section and "C:NA2" in section and "«combined»" in section
+
+
+def test_banner_fires_when_approved_clauses_produced_no_result(tmp_path):
+    from hstk.report import banner
+
+    packs = _packs(approved_pack_dir(tmp_path))
+    base = packs[0].clauses[0]
+    na = [(_clause_with(base, "C:NA1", requires_profile="documents"), "documents")]
+    result = AuditResult([], [], [], 0, na, 1, 0)  # approved, none checked
+    c = counts(result, packs, "T")
+    text = banner(c, result.clauses_run)
+    assert text and "CHƯA CÓ LUẬT MÁY NÀO KIỂM ĐƯỢC HỒ SƠ" in text and "1 không áp dụng" in text
+    md = render_markdown(make_fake_dossier(tmp_path / "d"), result, "r", packs, [])
+    assert "**CHƯA CÓ LUẬT MÁY NÀO KIỂM ĐƯỢC HỒ SƠ" in md
+    assert banner(counts(AuditResult([], [], [], 0, [], 0, 0), packs, "T"), 0) is None  # nothing approved: no banner
+
+
+def test_banner_with_all_clauses_short_of_evidence(tmp_path):
+    from hstk.report import banner
+
+    packs = _packs(approved_pack_dir(tmp_path))
+    ev = _f("e1", result=Result.INDETERMINATE, state=SafeState.NEEDS_EVIDENCE, clause="C:E")
+    result = AuditResult([ev], [], [], 1, [], 1, 0)
+    c = counts(result, packs, "T")
+    assert "1 thiếu dữ kiện" in banner(c, result.clauses_run)

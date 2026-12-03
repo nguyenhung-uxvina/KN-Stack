@@ -1,7 +1,9 @@
 """Build rulepacks/NOI_BO_WX.json (single source for the clause texts). Usage: python build_noi_bo_pack.py [out [approvals]]."""
-import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import packgen  # noqa: E402
 
 DEFAULT_OUT = Path(__file__).resolve().parents[1] / "rulepacks" / "NOI_BO_WX.json"
 DEFAULT_APPROVALS = Path(__file__).resolve().parents[1] / "rulepacks" / "approvals" / "NOI_BO_WX.json"
@@ -43,6 +45,13 @@ TEXT_SCOPE = ("Chữ ngoài ô tên có cỡ trong khoảng kiểm (mặc địn
               "tên gọi trong ô tên đúng cỡ quy định. Chữ ngoài khoảng kiểm không được luật này kiểm.")
 LINE_SCOPE = ("Trên các lớp khai trong bản khai khuôn: mọi nét đúng kiểu nét và độ dài gạch quy định. "
               "Nét khuất, đường tâm vẽ trên lớp khác không được luật này kiểm.")
+SHEET_REF_SCOPE = ("Dẫn chiếu «tờ n/m»: n không vượt m. Số m chỉ được so với cây sản phẩm khi có một mã hiệu "
+                   "đứng trong 40 ký tự trước «tờ n/m» và mã hiệu đó có trong cây; khi đó m phải khớp số tờ của "
+                   "bản vẽ được dẫn trong cây (không tính bản vẽ chỉ một tờ khi m khác 1). Nếu không có mã hiệu như "
+                   "vậy, hoặc mã hiệu không có trong cây, chỉ kiểm n không vượt m. "
+                   "Dẫn chiếu «tờ n» không kèm «/m»: n nằm trong 1 đến số tờ của bộ.")
+EDITION = "2026.2"
+REVISED_IN_2026_2 = {f"NOI_BO_WX:{r}" for r in ("SHEET_REF_IN_RANGE", "HUMAN_D1", "HUMAN_D2", "HUMAN_E1")}
 # rule_id, row, severity, required kinds, scope, test cases
 M = [
  ("FILESET_COMPLETE","A1","MAJOR",["sheet_file","tree_sheet"],"Đủ tệp DXF và PDF cho mọi tờ trong cây; số tờ liền từ 1; không trùng số tờ",
@@ -55,8 +64,8 @@ M = [
   [("test_title_block_mismatch","FAIL","Tên tờ 2 khác cây"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("CODE_REF_IN_TREE","A3","MAJOR",["tree_code"],"Mọi ký hiệu dẫn chiếu có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
   [("test_code_ref_unknown_flagged","FAIL","Ký hiệu lạ"),("test_code_ref_variant_suffix_passes","PASS","Hậu tố biến thể có gốc trong cây")]),
- ("SHEET_REF_IN_RANGE","A4","MAJOR",["sheet_file"],"Dẫn chiếu «tờ n» nằm trong phạm vi 1 đến số tờ",
-  [("test_defect_gives_one_finding[bad_sheet_ref]","FAIL","Dẫn chiếu tờ 9"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("SHEET_REF_IN_RANGE","A4","MAJOR",["sheet_file"],SHEET_REF_SCOPE,
+  [("test_sheet_ref_n_of_m","FAIL","Tờ 3/2 vượt số tờ; tờ 2/5 lệch số tờ trong cây; tờ 2/3 đúng"),("test_sheet_ref_bare_keeps_global_check","FAIL","Dẫn chiếu «tờ 9» trên bộ 3 tờ"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("ABSENT_DOC_REF","A5","MAJOR",["text"],"Không dẫn chiếu tài liệu không có trong hồ sơ",
   [("test_defect_gives_one_finding[absent_doc_ref]","FAIL","Dẫn tài liệu vắng"),("test_clean_dossier_no_findings","PASS","Hồ sơ giả sạch")]),
  ("RETIRED_TERM_ABSENT","A6","MAJOR",["text"],"Không còn tên gọi cũ trong danh sách tên cũ",
@@ -80,9 +89,30 @@ M = [
  ("REFERENCE_DOC_MARKED","E2","MAJOR",["tree_sheet"],"Tài liệu tham khảo ghi rõ dấu hiệu tham khảo trong ô tên và không mang ký hiệu của bộ bản vẽ",
   [("test_reference_unmarked","FAIL","Ô tên thiếu dấu hiệu tham khảo"),("test_reference_uses_tree_code_with_suffix","FAIL","Mang ký hiệu của bộ bản vẽ"),("test_clean_still_clean","PASS","Hồ sơ giả sạch")]),
 ]
+DOCS = {"requires_profile": "documents"}
+D_SRC = {"DOC_CODE_IN_TREE": "D1", "DOC_RETIRED_TERM_ABSENT": "D2", "DOC_ABSENT_DOC_REF": "A5",
+         "COVER_SYMBOL_MATCH_BODY": "E1"}
+DOC_M = [  # rule_id, row, severity, required kinds, scope, test cases
+ ("DOC_READABLE","D1","MAJOR",["doc_file"],"Mọi tài liệu Word khai trong hồ sơ đọc được; bản PDF đã khai có tệp và mở được",
+  [("test_doc_unreadable_flagged","FAIL","Tệp .docx hỏng"),("test_doc_declared_pdf_missing_flagged","FAIL","Khai PDF mà thiếu tệp"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("DOC_CODE_IN_TREE","D1","MAJOR",["tree_code"],"Mọi ký hiệu trong tài liệu Word có trong cây sản phẩm; chấp nhận hậu tố biến thể -n",
+  [("test_doc_code_unknown_flagged","FAIL","Ký hiệu lạ trong thuyết minh"),("test_doc_code_variant_suffix_accepted","PASS","Hậu tố biến thể có gốc trong cây")]),
+ ("DOC_RETIRED_TERM_ABSENT","D2","MAJOR",[],"Tài liệu Word (thân, bảng, hộp chữ, đầu và chân trang) không còn tên cũ trong danh sách tên cũ",
+  [("test_retired_term_in_table_cell","FAIL","Tên cũ trong ô bảng"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("DOC_ABSENT_DOC_REF","A5","MAJOR",[],"Tài liệu Word không dẫn chiếu tài liệu không có trong hồ sơ",
+  [("test_absent_doc_ref_flagged","FAIL","Dẫn đặc tả phần mềm"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+ ("COVER_SYMBOL_MATCH_BODY","E1","MAJOR",["doc_file"],"Bìa ghi ký hiệu tài liệu; các ký hiệu trên bìa giống nhau và có trong thân tài liệu cùng loại",
+  [("test_cover_symbol_differs_from_body_alone","FAIL","Ký hiệu bìa khác thân"),("test_cover_two_symbols_disagree","FAIL","Hai ký hiệu khác nhau trên một bìa"),("test_cover_without_symbol_flagged","FAIL","Bìa không ghi ký hiệu"),("test_clean_docs_no_findings","PASS","Hồ sơ giả sạch")]),
+]
+HUMAN_SCOPE = {  # only what the machine does not check
+ "D1": "Ký hiệu tài liệu thống nhất giữa các tài liệu (phần máy chưa kiểm: ký hiệu ghi trong hình, ảnh chụp)",
+ "D2": "Tên gọi trong tài liệu trùng tên trên bản vẽ",
+ "E1": "Đủ tờ bìa theo yêu cầu; tên sản phẩm, tên tài liệu trên bìa đúng",
+}
 NO_ROW = ("Không có dòng riêng trong tệp bài học; điều kiện tiên quyết của mục {0} "
           "(phán quyết của người điều phối, chờ CEO duyệt)")
-REQUIRES = {  # rule_id -> dotted DossierProfile path; the engine skips the clause when it is None
+REQUIRES = {  # rule_id -> dotted DossierProfile path; the engine skips the clause when it is None or empty
+    **{r[0]: "documents" for r in DOC_M},
     "COMBINED_ENTITY_COUNT": "combined", "COMBINED_PDF_MATCH": "combined", "COMBINED_DWG_ROUNDTRIP": "combined.dwg",
 }
 NARROWED = ("; điều khoản viết lại theo phạm vi luật máy thực kiểm "
@@ -91,6 +121,8 @@ PROV = {  # rules whose quote/provenance differ from the lessons-file row: rule_
     "TEXT_HEIGHT_STANDARD": (TEXT_SCOPE, SRC + "A7" + NARROWED),
     "LINE_STYLE_STANDARD": (LINE_SCOPE, SRC + "A7" + NARROWED),
     "TREE_READABLE": ("JSON cây sản phẩm phải đọc được và đúng sơ đồ.", NO_ROW.format("A1/A2")),
+    "DOC_READABLE": ("Mọi tài liệu Word khai trong hồ sơ phải đọc được.", NO_ROW.format("nhóm D")),
+    **{r: (A[c], SRC + c) for r, c in D_SRC.items()},
     "FRAME_PRESENT": ("Mỗi tờ phải có khung in nhận ra được khổ giấy.", NO_ROW.format("A1/A2")),
 }
 
@@ -98,45 +130,30 @@ PROV = {  # rules whose quote/provenance differ from the lessons-file row: rule_
 def base(cid, scope, code, sev, rule_id, req, tcs):
     quote, verified = PROV.get(rule_id, (A[code], SRC + code))
     return {"clause_id": cid, "issuing_authority": "Workshop X", "standard_code": "WX-HSTK",
-      "edition": "2026.1", "effective_date": "2026-12-02", "scope": scope,
+      "edition": EDITION, "effective_date": "2026-12-02", "scope": scope,
       "check_kind": "MACHINE" if rule_id else "HUMAN", "rule_id": rule_id, "severity": sev,
       "required_fact_kinds": req, "params": {"requires_profile": REQUIRES[rule_id]} if rule_id in REQUIRES else {}, "source_quote": quote,
       "source_verified": verified, "applies_to_marks": ["T","A","B"],
       "test_cases": [{"name": n, "expected": e, "description": d} for n,e,d in tcs],
       "approval_status": "PENDING", "approved_by": None}
-def merge_approvals(pack: dict, approvals_path: Path) -> None:
-    """Merge the CEO's recorded decisions (data, never a hand edit of the pack) into the clauses."""
-    path = Path(approvals_path)
-    if not path.is_file():
-        return  # no decisions recorded: every clause stays PENDING
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("pack_id") != pack["pack_id"] or data.get("edition") != pack["edition"]:
-        raise ValueError(f"Tệp duyệt {path.name} thuộc gói {data.get('pack_id')} ấn bản {data.get('edition')}, "
-                         f"không khớp gói {pack['pack_id']} ấn bản {pack['edition']}; "
-                         "ấn bản mới không được thừa hưởng quyết định duyệt của ấn bản cũ")
-    by_id = {c["clause_id"]: c for c in pack["clauses"]}
-    for d in data.get("decisions", []):
-        clause = by_id.get(d["clause_id"])
-        if clause is None:
-            raise ValueError(f"Quyết định duyệt cho điều khoản không có trong gói: {d['clause_id']}")
-        if d["status"] not in ("APPROVED", "REJECTED"):
-            raise ValueError(f"Trạng thái duyệt không hợp lệ cho {d['clause_id']}: {d['status']}")
-        clause["approval_status"] = d["status"]
-        clause["approved_by"] = f"{d['approved_by']}, {d['decided_on']}"
 
 
 def build(approvals_path: Path = DEFAULT_APPROVALS) -> dict:
-    clauses = [base(f"NOI_BO_WX:{r}", s, c, sev, r, req, t) for r,c,sev,req,s,t in M]
+    clauses = [base(f"NOI_BO_WX:{r}", s, c, sev, r, req, t) for r,c,sev,req,s,t in M + DOC_M]
     for code in ["A9","B2","B3","C2","D1","D2","D3","D4","D5","D6","D7","E1","E3","F1","F2","F3","F4"]:
         sev = "MINOR" if code in ("A9","C2") else "MAJOR"
-        clauses.append(base(f"NOI_BO_WX:HUMAN_{code}", f"{code}: {A[code]}", code, sev, None, [], []))
-    pack = {"pack_id":"NOI_BO_WX","pack_title":"Gói luật nội bộ Workshop X cho hồ sơ bản vẽ","edition":"2026.1","owner":"Workshop X","clauses":clauses}
-    merge_approvals(pack, approvals_path)
+        clauses.append(base(f"NOI_BO_WX:HUMAN_{code}", f"{code}: {HUMAN_SCOPE.get(code, A[code])}", code, sev, None, [], []))
+    for c in clauses:
+        if c["clause_id"] in REVISED_IN_2026_2:
+            c["revised_in"] = EDITION
+    pack = {"pack_id":"NOI_BO_WX","pack_title":"Gói luật nội bộ Workshop X cho hồ sơ bản vẽ","edition":EDITION,"owner":"Workshop X","clauses":clauses}
+    approvals_path = Path(approvals_path)
+    packgen.merge_approvals(pack, packgen.read_json(approvals_path), label=f"Tệp duyệt {approvals_path.name}")
     return pack
 
 
 def main(out: Path = DEFAULT_OUT, approvals: Path = DEFAULT_APPROVALS) -> None:
-    Path(out).write_text(json.dumps(build(approvals), ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
+    packgen.dump(build(approvals), Path(out))
 
 
 if __name__ == "__main__":

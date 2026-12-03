@@ -1,0 +1,244 @@
+{
+  "pack_id": "NOI_BO_WX",
+  "edition": "2026.1",
+  "decisions": [
+    {
+      "clause_id": "NOI_BO_WX:ABSENT_DOC_REF",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:BOM_ROW_MATCH_TREE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:CODE_REF_IN_TREE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:COMBINED_DWG_ROUNDTRIP",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:COMBINED_ENTITY_COUNT",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:COMBINED_PDF_MATCH",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:FILESET_COMPLETE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:FRAME_PRESENT",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_A9",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_B2",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_B3",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_C2",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D1",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D2",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D3",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D4",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D5",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D6",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_D7",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_E1",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_E3",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F1",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F2",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F3",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:HUMAN_F4",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:LINE_STYLE_STANDARD",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:NO_TEMP_DIRS",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:PDF_SIZE_MATCH_FRAME",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:REFERENCE_DOC_MARKED",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:RETIRED_TERM_ABSENT",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:SHEET_REF_IN_RANGE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:TEXT_HEIGHT_STANDARD",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:TITLE_BLOCK_MATCH_TREE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    },
+    {
+      "clause_id": "NOI_BO_WX:TREE_READABLE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-02",
+      "note": "Duyệt theo lô cả gói"
+    }
+  ]
+}

@@ -10,12 +10,22 @@ import json
 import re
 import shutil
 import sys
+import zipfile
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 import ezdxf  # noqa: E402
 import pymupdf as fitz  # noqa: E402
+
+from hstk.extract.docx_doc import extract_document, read_paragraphs, symbol_pattern  # noqa: E402
+from hstk.extract.tree import extract_tree  # noqa: E402
+from hstk.rulepack import default_pack_dir, load_packs  # noqa: E402
+from hstk.rules.common import code_known, retired_terms_in  # noqa: E402
+from hstk.rules.docs import cover_symbol_violations  # noqa: E402
+from hstk.rules.tt05 import text_doc_symbol_violations  # noqa: E402
+from hstk.text import nfc  # noqa: E402
 
 from hstk.extract.dxf_sheet import find_frame, in_title_block, text_of  # noqa: E402
 from hstk.extract.inventory import discover_sheets  # noqa: E402
@@ -226,11 +236,176 @@ def _reference_unmarked(profile, item):
     return [_exp("REFERENCE_DOC_MARKED", None, path.relative_to(Path(profile.root).resolve()).as_posix())]
 
 
+_XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+_NO_FINDING = "lỗi cấy không tạo phát hiện nào"
+
+
+def _lxml():
+    """lxml, imported on first use: only the Word defect types need it (it keeps namespace prefixes on write)."""
+    try:
+        from lxml import etree
+    except ImportError as exc:
+        raise ValueError("loại lỗi Word cần thư viện lxml: cài bằng «pip install lxml»") from exc
+    return etree
+
+
+def _lxml_parse(data: bytes):
+    etree = _lxml()
+    return etree.fromstring(data, etree.XMLParser(resolve_entities=False, no_network=True))
+
+
+def _declared(profile: DossierProfile, doc_type: str, role: str):
+    """The single document the profile declares with this type and role, and its path inside the copy."""
+    hits = [e for e in profile.documents if nfc(e.doc_type) == nfc(str(doc_type)) and e.role == role]
+    if not hits:
+        raise ValueError(f"hồ sơ không khai tài liệu loại «{doc_type}» vai trò «{role}»")
+    if len(hits) > 1:
+        raise ValueError(f"hồ sơ khai nhiều hơn một tài liệu loại «{doc_type}» vai trò «{role}»")
+    path = _under(profile, hits[0].docx)
+    if not path.is_file():
+        raise ValueError(f"không có tệp {hits[0].docx}")
+    return hits[0], path
+
+
+def _keep_spaces(t) -> None:
+    if t.text and (t.text[0].isspace() or t.text[-1].isspace()):
+        t.set(_XML_SPACE, "preserve")
+
+
+def _raw(ref) -> str:
+    """Paragraph text as the extractor reads it, from the (possibly edited) w:t elements."""
+    return "".join(el.text or "" if el is not None else text for text, el in ref.segments)
+
+
+def _rewrite_member(path: Path, member: str, root) -> None:
+    """Write path again with one member replaced; every other member keeps its order, name and compression."""
+    tree = root.getroottree()
+    data = _lxml().tostring(tree, xml_declaration=True, encoding="UTF-8", standalone=tree.docinfo.standalone)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w") as zout:
+            for info in zin.infolist():
+                zout.writestr(info, data if info.filename == member else zin.read(info.filename))
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _doc_facts(profile: DossierProfile) -> list:
+    facts = []
+    for entry in profile.documents:
+        facts.extend(extract_document(profile, entry))
+    return facts
+
+
+def _of_kind(facts: list, kind: str) -> list:
+    return [f for f in facts if f.kind == kind]
+
+
+def _doc_retired_term(profile, item):
+    _lxml()
+    entry, path = _declared(profile, item["doc_type"], item["role"])
+    term, n = item["term"], item["paragraph"]
+    if nfc(str(term)) not in {nfc(t) for t in profile.retired_terms}:
+        raise ValueError(f"«{term}» không nằm trong danh sách tên cũ của hồ sơ")
+    reader = read_paragraphs(path, _lxml_parse)
+    ref = next((r for r in reader.refs if r.n == n), None) if isinstance(n, int) and not isinstance(n, bool) else None
+    if ref is None:
+        raise ValueError(f"tài liệu {entry.docx} chỉ có {len(reader.refs)} đoạn, không có đoạn {n!r}")
+    ts = [el for _, el in ref.segments if el is not None]
+    if not ts:
+        raise ValueError(f"đoạn {n} không có w:t để nối chữ")
+    before = retired_terms_in(_raw(ref), profile.retired_terms)
+    ts[-1].text = f"{ts[-1].text or ''} ({term})"
+    _keep_spaces(ts[-1])
+    new_terms = Counter(retired_terms_in(_raw(ref), profile.retired_terms)) - Counter(before)
+    if not new_terms:
+        raise ValueError(f"{_NO_FINDING} (đoạn {n} đã có sẵn «{term}»)")
+    owners = [c.clause_id for p in load_packs(default_pack_dir(), profile.active_packs) for c in p.clauses
+              if c.rule_id == "DOC_RETIRED_TERM_ABSENT" and profile.mark in c.applies_to_marks]
+    if not owners:
+        raise ValueError(f"{_NO_FINDING} (không gói nào đang bật có luật DOC_RETIRED_TERM_ABSENT)")
+    _rewrite_member(path, ref.member, reader.roots[ref.member])
+    return [{"clause_id": cid, "sheet": None, "document": entry.docx}
+            for cid in owners for _ in new_terms.elements()]
+
+
+def _replace_span(ref, start: int, end: int, new: str) -> None:
+    """Replace raw[start:end] by new: the text lands in the first w:t it touches, the others lose their share."""
+    pos, touched = 0, []
+    for text, el in ref.segments:
+        a, pos = pos, pos + len(text)
+        if text and a < end and pos > start:
+            if el is None:
+                raise ValueError("chỗ cần thay bắt qua một tab hoặc ngắt dòng")
+            touched.append((el, text, a, pos))
+    for k, (el, text, a, b) in enumerate(touched):
+        head = text[:max(start - a, 0)] if k == 0 else ""
+        el.text = head + (new if k == 0 else "") + (text[end - a:] if b > end else "")
+        _keep_spaces(el)
+
+
+def _doc_violations(profile: DossierProfile, packs: list, tree_known: set[str]) -> Counter:
+    """(clause_id, document, message) of each violation of the cover, tree-code and symbol clauses of the
+    packs, computed with the rules' own pure checks on the documents now on disk."""
+    facts = _doc_facts(profile)
+    files, symbols, paras = _of_kind(facts, "doc_file"), _of_kind(facts, "doc_symbol"), _of_kind(facts, "doc_para")
+    symbols_by_doc: dict[str, list] = {}
+    for s in symbols:
+        symbols_by_doc.setdefault(s.locator.document, []).append(s)
+    out: Counter = Counter()
+    for clause in (c for p in packs for c in p.clauses if profile.mark in c.applies_to_marks):
+        if clause.rule_id == "COVER_SYMBOL_MATCH_BODY":
+            found = cover_symbol_violations([f for f in files if f.quality == "CLEAN"], symbols_by_doc,
+                                            {(f.locator.document, f.locator.paragraph): f for f in paras})
+            keys = [(v.facts[0].locator.document, v.message) for v in found]
+        elif clause.rule_id == "DOC_CODE_IN_TREE":
+            keys = [(f.locator.document, f"đoạn {f.locator.paragraph}: {f.value['code']}")
+                    for f in _of_kind(facts, "doc_code") if not code_known(f.value["code"], tree_known)]
+        elif clause.rule_id == "TEXT_DOC_SYMBOL":
+            found = text_doc_symbol_violations(clause, files, symbols, paras)
+            keys = [(v.facts[0].locator.document, v.message) for v in found]
+        else:
+            continue
+        for doc, message in keys:
+            out[(clause.clause_id, doc, message)] += 1
+    return out
+
+
+def _cover_symbol(profile, item):
+    _lxml()
+    old, new = item["old"], item["new"]
+    entry, path = _declared(profile, item["doc_type"], "cover")
+    pattern = symbol_pattern(profile)
+    if pattern is None:
+        raise ValueError("hồ sơ chưa khai ký hiệu sản phẩm hoặc mã ngành")
+    found = list(pattern.finditer(str(new)))
+    if len(found) != 1 or found[0].span() != (0, len(new)):
+        raise ValueError(f"«{new}» không phải đúng một ký hiệu tài liệu")
+    reader = read_paragraphs(path, _lxml_parse)
+    hits = [r for r in reader.refs if old and old in _raw(r)]
+    if not hits:
+        raise ValueError(f"bìa {entry.docx} không có «{old}»")
+    ref = hits[-1]
+    start = _raw(ref).rindex(old)
+    packs = load_packs(default_pack_dir(), profile.active_packs)  # the packs the profile activates say what must fire
+    tree_known = {f.value["code"] for f in extract_tree(profile) if f.kind == "tree_code"}
+    before = _doc_violations(profile, packs, tree_known)
+    _replace_span(ref, start, start + len(old), new)
+    _rewrite_member(path, ref.member, reader.roots[ref.member])
+    added = _doc_violations(profile, packs, tree_known) - before
+    if not added:
+        raise ValueError(_NO_FINDING)
+    return [{"clause_id": clause_id, "sheet": None, "document": doc}
+            for (clause_id, doc, _), n in sorted(added.items()) for _ in range(n)]
+
+
 HANDLERS = {
     "wrong_pdf_size": _wrong_pdf_size, "retired_term": _retired_term, "bad_sheet_ref": _bad_sheet_ref,
     "bom_cell": _bom_cell, "combined_extra_entity": _combined_extra_entity,
     "combined_pdf_drop_page": _combined_pdf_drop_page, "odd_text_height": _odd_text_height,
     "absent_doc_ref": _absent_doc_ref, "reference_unmarked": _reference_unmarked,
+    "doc_retired_term": _doc_retired_term, "cover_symbol": _cover_symbol,
 }
 
 

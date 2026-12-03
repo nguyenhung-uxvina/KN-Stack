@@ -1,244 +1,318 @@
 {
   "pack_id": "NOI_BO_WX",
-  "edition": "2026.1",
+  "edition": "2026.2",
   "decisions": [
     {
       "clause_id": "NOI_BO_WX:ABSENT_DOC_REF",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "2fc3c824dbadafafdeac36206eaf4ee0ac7fcd653bf82c4befb66e8d5f3befc8"
     },
     {
       "clause_id": "NOI_BO_WX:BOM_ROW_MATCH_TREE",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "c61a1d3dd10255cbe8e03a9630ff27d968e7cfaa70b0ce8b7740e631c07bdf85"
     },
     {
       "clause_id": "NOI_BO_WX:CODE_REF_IN_TREE",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "e0a4cc8b7f909f7aa4f2a0e16afbe03a55db878d127d00c539c8447b406aca9b"
     },
     {
       "clause_id": "NOI_BO_WX:COMBINED_DWG_ROUNDTRIP",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "d047f13c6e79729c39238378e38f1b9f39a1d8da860ebe9daae54a342666fb86"
     },
     {
       "clause_id": "NOI_BO_WX:COMBINED_ENTITY_COUNT",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "ab61206ce0d8154a7a5633bf049450aba4e04a7d253196643735a1e0221fdd8b"
     },
     {
       "clause_id": "NOI_BO_WX:COMBINED_PDF_MATCH",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "ffcc4f1c6c26ca0b4c61c526b2be9ff768757d50bfe5fccc5503d98608c2647a"
+    },
+    {
+      "clause_id": "NOI_BO_WX:COVER_SYMBOL_MATCH_BODY",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "c77c7c90375d50b014cb052c84c5953757779f1af195a729ad89231b24a69f47"
+    },
+    {
+      "clause_id": "NOI_BO_WX:DOC_ABSENT_DOC_REF",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "b6356ada08ed170584838df67442923c6aa4ccb69b6d4ee77baaa47d318554f9"
+    },
+    {
+      "clause_id": "NOI_BO_WX:DOC_CODE_IN_TREE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "0e211e6ee9cffd942b0532e437c7c345419c3a8d69842625dbec71c9baf49d46"
+    },
+    {
+      "clause_id": "NOI_BO_WX:DOC_READABLE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "0f98649684f783941b182445fdd913872166777055a0a912fad16998027ec76b"
+    },
+    {
+      "clause_id": "NOI_BO_WX:DOC_RETIRED_TERM_ABSENT",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "e91eea09e7ca81f865b464f63c54755cc467f133ad065344ab0d37452ab0428e"
     },
     {
       "clause_id": "NOI_BO_WX:FILESET_COMPLETE",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "56cc0ef9867a89cb756ac9f185c3d41330a319dd440e3d7cfe3c8b96467780f9"
     },
     {
       "clause_id": "NOI_BO_WX:FRAME_PRESENT",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "49ebc150620a884eeedb8131cad91fe770facac66aa53ffb2f001b846fff99a7"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_A9",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "ef3e993a4199b208f26903aafa263f86a6e235c4e41dbd6193792268f7e015b9"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_B2",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "180f5d5b24635531d9ea91ed15aa8b3668f9af05bfa28f0861b4b445f8e4aa62"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_B3",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "3c4e684b30d34f27d752d3c88efb21076bc7515587f7ce91d30413f655839d27"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_C2",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "c961e20a53aad0bbe62aa3ca7b90224bac9541dc0a4e6b526a5c76852d2d11a8"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D1",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "0e411db62e99c24949e937f5ce47f740caae7979b1d3941d4cb826b81e1a05fc"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D2",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "70381fef9e455090f000df64ced5c257b49e36d678fce7542723af266b1db21f"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D3",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "f3bb686810664096c7ebf570fc45a27d4813257899d85523128337bd7beca34a"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D4",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "079cc3b16a473162cbe6fb9ae93169d2cbe017421724df2fd8ece698cbb6dd1a"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D5",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "b63acfbed4d6211f9176c03c7cb8141a167c03c14861a96e64a0be52bdeb8b41"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D6",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "ec0ac5ec4aff49eb88a7271df71d17996e818d999f047b391a3aed2e1b5df718"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_D7",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "8089496700137809bfcd29b6fdb9ee0ae47937a3a1d6f84861eee954dbe278fd"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_E1",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "4c2797faa919458dc06a8884c7b6a581acddc819884fa06f3a2c57e8d379ed07"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_E3",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "79dd5b2176d81180f48eed80aa6450826e3f9b741935c032b55e142ca28f9eb7"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F1",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "ed964ee04eca867aa095229451405691d23b7db39839f6df9f9f0f6d97e7f61b"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F2",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "9d2f32ef3e18857e43fcf25fbdbe7bbfc05429f64ccfe3f2d167296d8ef15289"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F3",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "487a6048ed7a08e3a358986ca61f1a31ba2fa2b5766f7648a4694c85b5ecf75e"
     },
     {
       "clause_id": "NOI_BO_WX:HUMAN_F4",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "6d70b7f6794e2700b838c9c9500f24ea9a8aec02c64ec80fc5ff1c2980e192ac"
     },
     {
       "clause_id": "NOI_BO_WX:LINE_STYLE_STANDARD",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "2f12b6a679163547597d2cde170284b7cf8bb58bebd00298657959c87133d539"
     },
     {
       "clause_id": "NOI_BO_WX:NO_TEMP_DIRS",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "30e312ef73906434fd05528aa23b50e6b973405d6a9b1f7dfcc1643e6dd51359"
     },
     {
       "clause_id": "NOI_BO_WX:PDF_SIZE_MATCH_FRAME",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "537b8698415c71b21b7ce04166c67bc9cb30e281f49d0b6aa9ebdf9ec0d5063d"
     },
     {
       "clause_id": "NOI_BO_WX:REFERENCE_DOC_MARKED",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "80e7b97fd235a6275541e666a12bfea99630e9f516747e32e736a77cf0aee3ba"
     },
     {
       "clause_id": "NOI_BO_WX:RETIRED_TERM_ABSENT",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "8c20ffa12ec6b5962e75b46e16b8e0ea8c132e3e146341d58d1bfbb70aa196df"
     },
     {
       "clause_id": "NOI_BO_WX:SHEET_REF_IN_RANGE",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "09847a7e05976c169647efdd298648b7e07cdf28e2b82cd6a3a10f15eef39cd4"
     },
     {
       "clause_id": "NOI_BO_WX:TEXT_HEIGHT_STANDARD",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "b2230354441c796f7958c82f1f8702727b7e739035bb7c5f9002ba787bca9b48"
     },
     {
       "clause_id": "NOI_BO_WX:TITLE_BLOCK_MATCH_TREE",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "20336b4ae7d246439cccf03d325bc3247ad92be0188b4fe3f38211e59ebff0fc"
     },
     {
       "clause_id": "NOI_BO_WX:TREE_READABLE",
       "status": "APPROVED",
       "approved_by": "CEO",
-      "decided_on": "2026-12-02",
-      "note": "Duyệt theo lô cả gói"
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả gói",
+      "clause_sha256": "2014b1674acad8adf0e7bab0989d259608d051fa7898f91247660b826f45a865"
     }
   ]
 }

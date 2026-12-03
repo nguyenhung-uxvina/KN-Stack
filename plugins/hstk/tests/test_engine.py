@@ -3,6 +3,7 @@ import random
 
 import pytest
 
+import hstk
 from hstk import engine
 from hstk.contracts import (
     ApprovalStatus, CheckKind, Clause, Fact, Locator, Result, RulePack, SafeState, Severity,
@@ -90,7 +91,7 @@ def test_violation_becomes_fail_finding():
     assert f.rule_id == "r.test" and f.rule_version == "2.1"
     assert f.locators == [Locator(document="d.dxf", sheet=1, handle="H1")]
     assert f.fact_ids == ["k:d.dxf:1"]
-    assert f.created_by == "engine@0.1.0"
+    assert f.created_by == f"engine@{hstk.__version__}"
 
 
 def test_missing_facts_needs_evidence():
@@ -159,8 +160,12 @@ def test_deterministic_order():
 
 def test_load_packs(tmp_path, monkeypatch):
     pack = _pack(_clause())
-    (tmp_path / "P.json").write_text(pack.model_dump_json(), encoding="utf-8")
-    assert load_packs(tmp_path, ["P.json"]) == [pack]
+    pending = _pack(_clause(approval=ApprovalStatus.PENDING))
+    (tmp_path / "P.json").write_text(pending.model_dump_json(), encoding="utf-8")
+    assert load_packs(tmp_path, ["P.json"]) == [pending]
+    (tmp_path / "P.json").write_text(pack.model_dump_json(), encoding="utf-8")  # APPROVED by hand: refused (A3)
+    with pytest.raises(ValueError, match="C1"):
+        load_packs(tmp_path, ["P.json"])
     with pytest.raises(FileNotFoundError, match="Q.json"):
         load_packs(tmp_path, ["Q.json"])
     assert [c.clause_id for c in runnable_clauses([pack], "T")] == ["C1"]
@@ -274,6 +279,24 @@ def test_requires_profile_two_level():
     assert res.clauses_run == 1 and len(res.findings) == 1
 
 
+def test_requires_profile_empty_list_skips():
+    called = []
+
+    @rule("r.test", "1")
+    def r(ctx, clause):
+        called.append(1)
+        return [Violation("x")]
+
+    clause = _with_params(_clause(requires=["never_present"]), requires_profile="retired_terms")
+    p = _profile()
+    p.retired_terms = []
+    res = run_audit(p, [], [_pack(clause)])
+    assert called == [] and res.findings == [] and res.clauses_run == 0 and res.unruled == []
+    p.retired_terms = ["x"]  # a non-empty list is applicable: now reaches the fact check
+    res = run_audit(p, [], [_pack(clause)])
+    assert [f.state for f in res.findings] == [SafeState.NEEDS_EVIDENCE]
+
+
 def test_requires_profile_skips_unruled_clause():
     clause = _with_params(_clause(rule_id="r.missing"), requires_profile="combined")
     res = run_audit(_profile(), [], [_pack(clause)])
@@ -292,3 +315,33 @@ def test_requires_profile_typo_is_not_silently_skipped():
         res = run_audit(p, [], [_pack(clause)])
         assert len(res.findings) == 1 and res.findings[0].state == SafeState.NEEDS_RULE_REVIEW
         assert path in res.findings[0].message
+
+
+# ---- B1: clauses skipped by requires_profile are recorded, not silently dropped -------------------
+
+def test_not_applicable_clauses_are_recorded_with_the_empty_profile_path():
+    @rule("r.test", "1")
+    def r(ctx, clause):
+        return [Violation("x")]
+
+    c1 = _with_params(_clause("C1"), requires_profile="combined.dwg")
+    c2 = _with_params(_clause("C2"), requires_profile="retired_terms")
+    c3 = _clause("C3")
+    res = run_audit(_profile(), [], [_pack(c1, c2, c3)])
+    assert [(c.clause_id, path) for c, path in res.not_applicable] == [("C1", "combined"), ("C2", "retired_terms")]
+    assert res.clauses_run == 1 and res.machine_clauses == 3 and res.clauses_checked == 1
+    p = _profile()
+    p.combined = _comb(dwg=None)
+    res = run_audit(p, [], [_pack(c1)])
+    assert [(c.clause_id, path) for c, path in res.not_applicable] == [("C1", "combined.dwg")]
+
+
+def test_checked_counts_only_clauses_that_produced_a_result():
+    from hstk.engine import NeedEvidence
+
+    @rule("r.ev", "1")
+    def r(ctx, clause):
+        raise NeedEvidence("thiếu")
+
+    res = run_audit(_profile(), [], [_pack(_clause("C1", rule_id="r.ev"), _clause("C2", requires=["khong_co"]))])
+    assert res.machine_clauses == 2 and res.clauses_checked == 0 and res.not_applicable == []

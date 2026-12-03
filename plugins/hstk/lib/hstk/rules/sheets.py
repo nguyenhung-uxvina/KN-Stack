@@ -5,7 +5,7 @@ import re
 
 from hstk.contracts import Clause, Fact
 from hstk.engine import RuleContext, Violation, rule
-from hstk.rules.common import sheet_facts, where
+from hstk.rules.common import absent_patterns_in, code_known, retired_terms_in, sheet_facts, where
 from hstk.text import nfc
 
 V = "0.1.0"
@@ -105,37 +105,64 @@ def code_ref_in_tree(ctx: RuleContext, clause: Clause):
     known = {f.value["code"] for f in ctx.facts("tree_code")}
     for f in ctx.facts("code_ref"):
         code = f.value["code"]
-        base = re.sub(r"-\d+$", "", code)
-        if code not in known and not (base != code and base in known):
+        if not code_known(code, known):
             yield Violation(f"{where(f)}: ký hiệu {code} không có trong cây sản phẩm.", [f])
 
 
-@rule("SHEET_REF_IN_RANGE", V)
+def _code_groups(code: str) -> list[str]:
+    """Dot- and blank-separated groups of a code, case-folded: «99.XX-00.00.01 BL» -> [99, xx-00, 00, 01, bl]."""
+    return [g for g in re.split(r"[.\s]+", nfc(code).casefold()) if g]
+
+
+def _sheet_ref_totals(tree: list[Fact], code: str) -> list[int]:
+    """sheet_total of every tree sheet whose code (first part) starts with the referenced code, group by group.
+
+    A trailing variant suffix «-<digits>» of the referenced code is ignored.
+    """
+    want = _code_groups(re.sub(r"-\d+$", "", nfc(code).strip()))
+    out = []
+    for t in tree:
+        have = _code_groups(re.split(r"[/;]", t.value["code"] or "")[0])
+        if want and have[: len(want)] == want:
+            out.append(t.value["sheet_total"])
+    return out
+
+
+@rule("SHEET_REF_IN_RANGE", "0.2.0")
 def sheet_ref_in_range(ctx: RuleContext, clause: Clause):
     last = max((f.locator.sheet for f in ctx.facts("sheet_file")), default=0)
+    tree = ctx.facts("tree_sheet")
     for f in sheet_facts(ctx, "sheet_ref"):
-        n = f.value["sheet"]
-        if n < 1 or n > last:
-            yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «tờ {n}» ngoài phạm vi 1–{last}.", [f])
+        n, m, code = f.value["sheet"], f.value.get("of"), f.value.get("code")
+        if m is None:
+            if n < 1 or n > last:
+                yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «tờ {n}» ngoài phạm vi 1–{last}.", [f])
+            continue
+        if n < 1 or n > m:
+            yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «tờ {n}/{m}»: tờ {n} vượt số tờ {m}.", [f])
+            continue
+        if code:
+            totals = [k for k in _sheet_ref_totals(tree, code) if k > 1 or k == m]
+            if totals and m not in totals:
+                known = ", ".join(str(k) for k in sorted(set(totals)))
+                yield Violation(f"Tờ {f.locator.sheet}: dẫn chiếu «{code} (tờ {n}/{m})» ghi {m} tờ, "
+                                f"cây ghi {known} tờ.", [f])
 
 
 @rule("ABSENT_DOC_REF", V)
 def absent_doc_ref(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
-        for pat in filter(None, ctx.profile.absent_document_patterns):
-            if re.search(nfc(pat), nfc(f.value["text"]), re.IGNORECASE):
-                yield Violation(
-                    f"{where(f)}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
-                    f"(chữ: «{f.value['text']}»).", [f])
+        for pat in absent_patterns_in(f.value["text"], ctx.profile.absent_document_patterns):
+            yield Violation(
+                f"{where(f)}: dẫn chiếu tài liệu không có trong hồ sơ «{pat}» "
+                f"(chữ: «{f.value['text']}»).", [f])
 
 
 @rule("RETIRED_TERM_ABSENT", V)
 def retired_term_absent(ctx: RuleContext, clause: Clause):
     for f in ctx.facts("text"):
-        text = nfc(f.value["text"]).casefold()
-        for term in filter(None, ctx.profile.retired_terms):
-            if nfc(term).casefold() in text:
-                yield Violation(f"{where(f)}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
+        for term in retired_terms_in(f.value["text"], ctx.profile.retired_terms):
+            yield Violation(f"{where(f)}: còn tên cũ «{term}» (chữ: «{f.value['text']}»).", [f])
 
 
 def _near(h: float, values: list[float]) -> bool:

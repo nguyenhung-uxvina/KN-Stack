@@ -63,6 +63,10 @@ class AuditResult:
     human_items: list[Clause]
     unruled: list[Clause]
     clauses_run: int
+    # (clause, dotted profile path that is empty) for each approved clause skipped by requires_profile
+    not_applicable: list[tuple[Clause, str]] = field(default_factory=list)
+    machine_clauses: int = 0  # approved MACHINE clauses of the mark, whether or not they could run
+    clauses_checked: int = 0  # of those, the ones that produced a result (not skipped, not short of evidence)
 
 
 def _finding(clause: Clause, result: Result, state: SafeState, message: str,
@@ -85,19 +89,21 @@ def _finding(clause: Clause, result: Result, state: SafeState, message: str,
     )
 
 
-def _applicable(profile: DossierProfile, clause: Clause) -> bool:
-    """False when clause.params['requires_profile'] (dotted path) hits a None on the profile."""
+def _empty_required(profile: DossierProfile, clause: Clause) -> str | None:
+    """None when the clause applies; else the (dotted) part of its requires_profile path that is None or an empty
+    list/str/dict. ValueError when the path names no field."""
     path = clause.params.get("requires_profile")
     if not path:
-        return True
-    node = profile
+        return None
+    node, walked = profile, []
     for part in str(path).split("."):
         if not hasattr(node, part):
             raise ValueError(f"requires_profile «{path}»: không có trường «{part}» trên hồ sơ")
         node = getattr(node, part)
+        walked.append(part)
         if node is None:
-            return False
-    return True
+            return ".".join(walked)
+    return ".".join(walked) if isinstance(node, (list, tuple, str, dict, set)) and len(node) == 0 else None
 
 
 def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack]) -> AuditResult:
@@ -105,13 +111,17 @@ def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack])
     findings: list[Finding] = []
     human: list[Clause] = []
     unruled: list[Clause] = []
-    run = 0
+    skipped: list[tuple[Clause, str]] = []
+    run = machine = checked = 0
     for clause in runnable_clauses(packs, profile.mark):
         if clause.check_kind == CheckKind.HUMAN:
             human.append(clause)
             continue
+        machine += 1
         try:
-            if not _applicable(profile, clause):
+            empty = _empty_required(profile, clause)
+            if empty is not None:
+                skipped.append((clause, empty))
                 continue
         except ValueError as exc:  # a typo in the path must not silently disable the clause
             findings.append(_finding(
@@ -147,10 +157,12 @@ def run_audit(profile: DossierProfile, facts: list[Fact], packs: list[RulePack])
                 clause, Result.INDETERMINATE, SafeState.NEEDS_RULE_REVIEW,
                 f"Luật {clause.rule_id} lỗi khi chạy: {type(exc).__name__}: {exc}"))
             continue
+        checked += 1
         for v in violations:
             findings.append(_finding(
                 clause, Result.FAIL, SafeState.NEEDS_HUMAN_RELEASE, v.message, v.facts))
     findings.sort(key=lambda f: (f.clause_id, f.finding_id))
     human.sort(key=lambda c: c.clause_id)
     unruled.sort(key=lambda c: c.clause_id)
-    return AuditResult(findings, human, unruled, run)
+    skipped.sort(key=lambda x: x[0].clause_id)
+    return AuditResult(findings, human, unruled, run, skipped, machine, checked)

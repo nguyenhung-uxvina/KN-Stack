@@ -1,0 +1,561 @@
+{
+  "pack_id": "TT05_2026",
+  "pack_title": "Thông tư 05/2026/TT-BQP: thiết kế và quản lý thiết kế sản phẩm quốc phòng",
+  "edition": "2026.1",
+  "owner": "Workshop X",
+  "requires_source_verification": true,
+  "clauses": [
+    {
+      "clause_id": "TT05:D8_K1C_COMPONENTS",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Bộ tài liệu dấu T có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật và thuyết minh kỹ thuật. Hai điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH, suy từ Điều 17 khoản 3 điểm e) được tính là có thuyết minh kỹ thuật; (2) «bản vẽ sản phẩm» được tính là có khi có ít nhất một tệp DXF của tờ bản vẽ (không tính tài liệu tham khảo).",
+      "check_kind": "MACHINE",
+      "rule_id": "DOSSIER_COMPONENTS",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [],
+      "params": {
+        "required": [
+          [
+            "sheets"
+          ],
+          [
+            "ĐK:body"
+          ],
+          [
+            "TM:body",
+            "TH:body"
+          ]
+        ]
+      },
+      "source_quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T; [...] e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T"
+      ],
+      "test_cases": [
+        {
+          "name": "test_components_mark_t_clean",
+          "expected": "PASS",
+          "description": "Hồ sơ dấu T đủ thành phần"
+        },
+        {
+          "name": "test_components_mark_t_missing_dk",
+          "expected": "FAIL",
+          "description": "Thiếu điều kiện kỹ thuật"
+        },
+        {
+          "name": "test_components_run_without_any_document",
+          "expected": "FAIL",
+          "description": "Không khai tài liệu nào: báo thiếu, không phải thiếu bằng chứng"
+        },
+        {
+          "name": "test_reference_dxf_is_not_a_product_drawing",
+          "expected": "FAIL",
+          "description": "Chỉ có DXF tài liệu tham khảo: không tính là có bản vẽ sản phẩm"
+        },
+        {
+          "name": "test_components_unreadable_dk_is_reported_as_declared_but_unreadable",
+          "expected": "FAIL",
+          "description": "Tài liệu có khai nhưng không đọc được: báo «có khai nhưng không đọc được», không báo thiếu"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 8 khoản 1 điểm c; Điều 17 khoản 3 điểm e",
+      "source_page": 6
+    },
+    {
+      "clause_id": "TT05:D8_K1D_COMPONENTS",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Bộ tài liệu dấu A, B có bản vẽ sản phẩm (có tờ bản vẽ), điều kiện kỹ thuật, thuyết minh kỹ thuật và hướng dẫn sử dụng (bắt buộc). Hai điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) tài liệu gộp «Thuyết minh kỹ thuật và Hướng dẫn sử dụng» (ký hiệu TH, suy từ Điều 17 khoản 3 điểm e) được tính là có cả thuyết minh kỹ thuật và hướng dẫn sử dụng; (2) «bản vẽ sản phẩm» được tính là có khi có ít nhất một tệp DXF của tờ bản vẽ (không tính tài liệu tham khảo).",
+      "check_kind": "MACHINE",
+      "rule_id": "DOSSIER_COMPONENTS",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [],
+      "params": {
+        "required": [
+          [
+            "sheets"
+          ],
+          [
+            "ĐK:body"
+          ],
+          [
+            "TM:body",
+            "TH:body"
+          ],
+          [
+            "HS:body",
+            "TH:body"
+          ]
+        ]
+      },
+      "source_quote": "d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có); [...] e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_components_mark_a_requires_hs",
+          "expected": "FAIL",
+          "description": "Hồ sơ dấu A chỉ có thuyết minh kỹ thuật, thiếu hướng dẫn sử dụng"
+        },
+        {
+          "name": "test_components_mark_a_th_replaces_hs",
+          "expected": "PASS",
+          "description": "Tài liệu gộp thuyết minh và hướng dẫn thay được hướng dẫn sử dụng"
+        },
+        {
+          "name": "test_components_missing_pure_declared_but_unreadable",
+          "expected": "FAIL",
+          "description": "Thành phần có khai nhưng không đọc được không bị báo là thiếu"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 8 khoản 1 điểm d; Điều 17 khoản 3 điểm e",
+      "source_page": 6
+    },
+    {
+      "clause_id": "TT05:D16_K5A_SYMBOL_CHARSET",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Ký hiệu sản phẩm chỉ gồm chữ Latin in hoa, chữ số, dấu gạch nối; không có dấu chấm và khoảng trắng (khoản 5 điểm a). Bốn điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) chữ «x» thường được chấp nhận thay dấu nhân «×»; (2) dấu phẩy, «x» và «×» chỉ được chấp nhận khi đứng giữa hai chữ số (phần thông số, theo điểm d); (3) chữ Đ được chấp nhận, theo ví dụ ĐC-100-PST của chính thông tư; (4) các chữ in hoa có dấu khác (Ă, Â, Ê, Ô, Ơ, Ư và chữ mang dấu thanh) bị coi là sai.",
+      "check_kind": "MACHINE",
+      "rule_id": "PRODUCT_SYMBOL_FORMAT",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [],
+      "params": {
+        "check": "charset",
+        "allowed": "A-ZĐ0-9-",
+        "between_digits": ",x×"
+      },
+      "source_quote": "a) Ký hiệu sản phẩm bao gồm các ký tự latin, chữ in hoa, số, dấu gạch nối; không sử dụng ký tự dấu chấm (.) và dấu cách (khoảng trống); [...] Thông số nhận dạng sản phẩm trong ký hiệu sản phẩm không bao gồm đơn vị đo lường của thông số đó; trường hợp thông số lẻ cho phép chỉ sử dụng phần nguyên của thông số; khi cần thiết phải có cả phần lẻ phải dùng dấu phẩy (,) giữa phần nguyên và phần lẻ của thông số; trường hợp sử dụng nhiều hơn một thông số nhận dạng thì giữa các thông số phải có dấu nhân (×) có cỡ dấu bằng hai phần ba (2/3) cỡ chữ số của thông số. Ví dụ: Đạn bắn tỉa 7,62×51 mm; [...] Ví dụ: Đạn cối 100mm, tác dụng nổ phá sát thương, ký hiệu: ĐC-100-PST.",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_symbol_charset_and_length",
+          "expected": "FAIL",
+          "description": "Ký hiệu có chữ thường, dấu chấm hoặc khoảng trắng"
+        },
+        {
+          "name": "test_symbol_charset_accepts_decimal_and_multiply",
+          "expected": "PASS",
+          "description": "Dấu phẩy và dấu nhân trong phần thông số được chấp nhận"
+        },
+        {
+          "name": "test_symbol_digit_context_signs",
+          "expected": "FAIL",
+          "description": "Dấu phẩy, «x», «×» ngoài vị trí giữa hai chữ số bị coi là sai"
+        },
+        {
+          "name": "test_symbol_problems_nfc",
+          "expected": "PASS",
+          "description": "Ký hiệu viết ở dạng Unicode khác (NFD) được chuẩn hoá trước khi kiểm"
+        },
+        {
+          "name": "test_symbol_charset_rejects_accented_capitals",
+          "expected": "FAIL",
+          "description": "Chữ in hoa có dấu ngoài Đ bị coi là sai"
+        },
+        {
+          "name": "test_symbol_clean_passes",
+          "expected": "PASS",
+          "description": "Ký hiệu hợp lệ"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 16 khoản 5 điểm a, d, g",
+      "source_page": 13
+    },
+    {
+      "clause_id": "TT05:D16_K5B_SYMBOL_LENGTH",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Ký hiệu sản phẩm khai trong bản khai không quá 12 ký tự.",
+      "check_kind": "MACHINE",
+      "rule_id": "PRODUCT_SYMBOL_FORMAT",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [],
+      "params": {
+        "check": "length",
+        "max_len": 12
+      },
+      "source_quote": "b) Ký hiệu sản phẩm không quá 12 ký tự;",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_symbol_charset_and_length",
+          "expected": "FAIL",
+          "description": "Ký hiệu 13 ký tự"
+        },
+        {
+          "name": "test_symbol_clean_passes",
+          "expected": "PASS",
+          "description": "Ký hiệu hợp lệ"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 16 khoản 5 điểm b",
+      "source_page": 13
+    },
+    {
+      "clause_id": "TT05:D17_K2_CODE_STRUCTURE",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Mã hiệu trên ô tên và trong cây sản phẩm có dạng: mã ngành 2 chữ số, dấu chấm, ký hiệu sản phẩm, rồi các nhóm số hiệu 2 đến 3 chữ số cách nhau bằng dấu chấm, và có thể có gạch nối cùng số phương án ở cuối. Ngoài câu chữ thông tư, luật còn kiểm mã ngành và ký hiệu sản phẩm trong mã hiệu trùng với bản khai của hồ sơ (kiểm nhất quán nội bộ). Ba điều sau là cách hiểu của người dựng luật, chờ CEO duyệt: (1) phải có ít nhất một nhóm số hiệu sau ký hiệu sản phẩm; (2) hậu tố duy nhất được chấp nhận là «-<chữ số>» ở cuối mã hiệu; (3) các phần mở rộng của cấu trúc ở khoản 4 (dạng «-T.CC-I.SSS») chưa được hỗ trợ: mã hiệu mang chúng bị báo là sai.",
+      "check_kind": "MACHINE",
+      "rule_id": "DESIGN_CODE_STRUCTURE",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [
+        "title_block"
+      ],
+      "params": {},
+      "source_quote": "Mã hiệu tài liệu thiết kế gồm nhóm các ký tự chữ in hoa, số, dấu chấm (.) và dấu gạch nối (-) xác định cho từng tài liệu thiết kế sản phẩm theo ngành, ký hiệu sản phẩm, số hiệu xác định cấu trúc sản phẩm và các ký hiệu khác để phân biệt sản phẩm. Mã hiệu tài liệu thiết kế gồm: a) Mã ngành sản phẩm gồm hai (02) chữ số thực hiện theo quy định tại Phụ lục III ban hành kèm theo Thông tư này; b) Ký hiệu sản phẩm quy định tại Điều 16 Thông tư này được đặt sau mã ngành sản phẩm và cách bằng dấu chấm (.); c) Số hiệu tài liệu thiết kế được chia nhóm theo sơ đồ cấu thành sản phẩm, bao gồm: [...] Số hiệu tài liệu thiết kế gồm các nhóm chữ số Ả rập cách nhau bằng dấu chấm (.), bao gồm: Số hiệu của các nhóm tổ hợp (khuyến nghị số lượng nhóm tổ hợp không quá 05 nhóm), số hiệu đơn vị lắp (01 nhóm), số hiệu chi tiết (01 nhóm). Mỗi nhóm tùy theo số lượng tổ hợp, đơn vị lắp, chi tiết trong cấu trúc sản phẩm sử dụng 02 (nếu số lượng không quá 100) đến 03 chữ số Ả rập. Số hiệu tài liệu thiết kế sản phẩm đặt sau ký hiệu sản phẩm và cách ký hiệu sản phẩm bằng dấu chấm (.); [...] d) Đối với sản phẩm, bộ phận, chi tiết có nhiều hơn một phương án cấu tạo, bản vẽ các phương án có số của phương án đặt sau số hiệu tài liệu thiết kế sản phẩm và cách số hiệu tài liệu thiết kế sản phẩm bằng dấu gạch nối (-);",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_code_structure",
+          "expected": "FAIL",
+          "description": "Nhóm một chữ số, sai mã ngành, sai ký hiệu sản phẩm"
+        },
+        {
+          "name": "test_code_structure_variant_clean",
+          "expected": "PASS",
+          "description": "Ký hiệu có số phương án đúng dạng"
+        },
+        {
+          "name": "test_code_structure_extended_parts_and_missing_groups_are_reported",
+          "expected": "FAIL",
+          "description": "Không có nhóm số hiệu, hoặc mang phần mở rộng «-T.CC-I.SSS» chưa hỗ trợ"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 17 khoản 2 (điểm a, b, c, d)",
+      "source_page": 14
+    },
+    {
+      "clause_id": "TT05:D17_K2DD_TEXT_DOC_NO_GROUPS",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Ký hiệu của tài liệu bằng chữ (ĐK, TM, HS, TH, PM) không mang nhóm số hiệu của cụm, bộ phận, chi tiết. Tài liệu loại ĐS (điều kiện kỹ thuật sửa chữa) và DS (hướng dẫn sửa chữa) chưa khai được trong bản khai hồ sơ (loại tài liệu khai chỉ gồm BV, ĐK, TM, HS, TH, PM, TT) nên luật này chưa kiểm chúng.",
+      "check_kind": "MACHINE",
+      "rule_id": "TEXT_DOC_SYMBOL",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [
+        "doc_file"
+      ],
+      "params": {
+        "requires_profile": "documents",
+        "check": "no_groups",
+        "doc_types": [
+          "ĐK",
+          "TM",
+          "HS",
+          "TH",
+          "PM"
+        ]
+      },
+      "source_quote": "đ) Số hiệu của cụm, bộ phận, chi tiết áp dụng cho các tài liệu thuộc Bản vẽ sản phẩm như danh mục bảng kê, bảng kê, bản vẽ lắp, sơ đồ, bản vẽ chi tiết và khi cụm, bộ phận, chi tiết được lập thành tài liệu riêng như một sản phẩm sản xuất độc lập. Đối với các tài liệu bằng chữ, không sử dụng cụm số hiệu này;",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_text_doc_symbol",
+          "expected": "FAIL",
+          "description": "Tài liệu bằng chữ mang nhóm số hiệu"
+        },
+        {
+          "name": "test_text_doc_symbol_unreadable_is_a_violation_not_a_silent_pass",
+          "expected": "FAIL",
+          "description": "Tài liệu đã khai mà không đọc được thì bị báo, luật không đạt âm thầm"
+        },
+        {
+          "name": "test_text_doc_symbol_tt_exempt",
+          "expected": "PASS",
+          "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 17 khoản 2 điểm đ",
+      "source_page": 15
+    },
+    {
+      "clause_id": "TT05:D17_K4_DRAWING_SET_SYMBOL",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Trên tờ bìa của «Bản vẽ sản phẩm» (loại BV), ký hiệu nhận ra được không mang nhóm số hiệu. Căn cứ là ví dụ minh hoạ trong khoản 4 («Bản vẽ sản phẩm: 10.SPL-30 BV»), không phải câu quy phạm riêng; việc rút ra từ ví dụ đó là cách hiểu của người dựng luật, chờ CEO duyệt.",
+      "check_kind": "MACHINE",
+      "rule_id": "TEXT_DOC_SYMBOL",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [
+        "doc_file"
+      ],
+      "params": {
+        "requires_profile": "documents",
+        "check": "no_groups",
+        "doc_types": [
+          "BV"
+        ]
+      },
+      "source_quote": "Mã hiệu, ký hiệu tài liệu thiết kế sản phẩm, cụm, bộ phận, chi tiết được tạo thành theo cấu trúc sau: AA.B__B.XXX.YYY.ZZZ-T.CC-I.SSS PP [...] Bản vẽ sản phẩm: 10.SPL-30 BV; Điều kiện kỹ thuật: 10.SPL-30 ĐK;",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_text_doc_symbol",
+          "expected": "FAIL",
+          "description": "Bìa bộ bản vẽ ghi nhóm số hiệu"
+        },
+        {
+          "name": "test_text_doc_symbol_unreadable_bv_cover_fails_k4_k3_and_k2dd",
+          "expected": "FAIL",
+          "description": "Bìa BV đã khai mà không đọc được thì bị báo"
+        },
+        {
+          "name": "test_text_doc_symbol_tt_exempt",
+          "expected": "PASS",
+          "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 17 khoản 4 (ví dụ «Bản vẽ sản phẩm: 10.SPL-30 BV»)",
+      "source_page": 16
+    },
+    {
+      "clause_id": "TT05:D17_K3_DOC_SUFFIX",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Kiểm ký hiệu của tài liệu bằng chữ thuộc các loại BV, ĐK, TM, HS, TH, PM khai trong bản khai (loại TT bị bỏ qua). Căn cứ: khoản 3, ký hiệu tài liệu là nhóm ký tự đặt sau mã hiệu và cách mã hiệu một khoảng trống. Bốn việc: (a) trên tờ bìa, mọi ký hiệu mang đúng ký hiệu tài liệu của chính bìa đó (loại khai trong bản khai) và cách mã hiệu đúng một khoảng trắng thường; bìa không có ký hiệu nhận ra được thì bị báo; (b) thân tài liệu loại ĐK, TM, HS, TH, PM ghi ký hiệu của chính nó ít nhất một lần; (c) ký hiệu trong đầu trang, chân trang của thân mang đúng loại của thân đó; (d) ký hiệu khác trong nội dung thân là dẫn chiếu tài liệu khác: chỉ kiểm dấu cách, không kiểm loại. Các điểm (b), (c), (d) và cách hiểu «đúng một khoảng trắng thường» (thông tư chỉ nói «một khoảng trống tương ứng chiều rộng một ký tự») là cách hiểu của người dựng luật, chờ CEO duyệt.",
+      "check_kind": "MACHINE",
+      "rule_id": "TEXT_DOC_SYMBOL",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [
+        "doc_file"
+      ],
+      "params": {
+        "requires_profile": "documents",
+        "check": "suffix"
+      },
+      "source_quote": "3. Ký hiệu tài liệu thiết kế là nhóm ký tự quy định dạng tài liệu thiết kế; nhóm ký tự này được đặt sau mã hiệu tài liệu thiết kế và cách mã hiệu tài liệu thiết kế bằng một khoảng trống tương ứng chiều rộng một ký tự. Ký hiệu tài liệu thiết kế gồm: a) Bản vẽ sản phẩm, bản vẽ sửa chữa: BV b) Điều kiện kỹ thuật: ĐK c) Điều kiện kỹ thuật sửa chữa: ĐS d) Thuyết minh kỹ thuật: TM đ) Hướng dẫn sử dụng: HS e) Thuyết minh kỹ thuật và Hướng dẫn sử dụng: TH g) Hướng dẫn sửa chữa: DS h) Phân tích và thiết kế phần mềm: PM i) Các dạng tài liệu thiết kế khác: Sử dụng ký hiệu quy định tại các tiêu chuẩn quốc gia hiện hành về hệ thống tài liệu thiết kế.",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_text_doc_symbol",
+          "expected": "FAIL",
+          "description": "Loại tài liệu ghi sai hoặc cách hai khoảng trắng"
+        },
+        {
+          "name": "test_cover_without_any_symbol_fails_k3",
+          "expected": "FAIL",
+          "description": "Bìa không có ký hiệu nhận ra được"
+        },
+        {
+          "name": "test_k3_flags_a_tab_between_code_and_document_type",
+          "expected": "FAIL",
+          "description": "Dấu tab giữa mã hiệu và loại tài liệu"
+        },
+        {
+          "name": "test_text_doc_symbol_unreadable_is_a_violation_not_a_silent_pass",
+          "expected": "FAIL",
+          "description": "Tài liệu đã khai mà không đọc được thì bị báo, luật không đạt âm thầm"
+        },
+        {
+          "name": "test_text_doc_symbol_tt_exempt",
+          "expected": "PASS",
+          "description": "Tài liệu loại TT nằm ngoài phạm vi luật"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 17 khoản 3",
+      "source_page": 16
+    },
+    {
+      "clause_id": "TT05:PL3_INDUSTRY_CODE",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Mã ngành khai trong bản khai nằm trong danh sách 19 mã ngành của Phụ lục III (từ 01 đến 19).",
+      "check_kind": "MACHINE",
+      "rule_id": "INDUSTRY_CODE_LISTED",
+      "severity": "BLOCKER",
+      "required_fact_kinds": [],
+      "params": {
+        "codes": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19"
+        ]
+      },
+      "source_quote": "Phụ lục III MÃ NGÀNH SẢN PHẨM (Kèm theo Thông tư số: 05 /2026/TT-BQP ngày 14 tháng 01 năm 2026 của Bộ trưởng Bộ Quốc phòng) Mã ngành sản phẩm được thống nhất với Điều 8 Thông tư số 06/2023/TT-BQP ngày 19 tháng 01 năm 2023 của Bộ Quốc phòng ban hành Điều lệ Công tác kỹ thuật Quân đội nhân dân Việt Nam. Số TT | Chuyên ngành kỹ thuật | Mã ngành 1 | Công binh | 01 2 | Công nghệ thông tin | 02 3 | Cơ yếu | 03 4 | Đạn dược | 04 5 | Đo lường | 05 6 | Hóa học - Phóng xạ | 06 7 | Khí tài điện tử - Quang học | 07 8 | Máy bay | 08 9 | Ra đa | 09 10 | Súng pháo | 10 11 | Tác chiến điện tử | 11 12 | Tàu thuyền | 12 13 | Tăng - Thiết giáp | 13 14 | Tên lửa | 14 15 | Thông tin | 15 16 | Tình báo - Trinh sát | 16 17 | Vũ khí dưới nước | 17 18 | Xe - Máy | 18 19 | Các chuyên ngành khác | 19",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [
+        {
+          "name": "test_industry_code_listed",
+          "expected": "FAIL",
+          "description": "Mã ngành ngoài danh sách"
+        },
+        {
+          "name": "test_industry_code_listed_clean",
+          "expected": "PASS",
+          "description": "Mã ngành trong danh sách"
+        }
+      ],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Phụ lục III",
+      "source_page": 53
+    },
+    {
+      "clause_id": "TT05:D7_K2_STAMP_POSITION",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Người kiểm xác nhận dấu tài liệu đóng đúng vị trí trên tờ bìa, tờ phê duyệt, tờ danh mục bảng kê, tờ bảng kê, tờ bản vẽ lắp và tờ nội dung đầu tiên của tài liệu bằng chữ.",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "2. Sử dụng dấu tài liệu thiết kế Dấu tài liệu thiết kế được đóng lên tài liệu thiết kế đã được phê duyệt, bao gồm cả bản gốc, bản chính, được sử dụng như sau: a) Đối với bản vẽ sản phẩm: Dấu được đóng tại vị trí chính giữa, phía trên dòng chữ ghi tên sản phẩm đối với tờ bìa, tờ phê duyệt và đóng tại vị trí góc trên, bên phải khung tên đối với tờ danh mục bảng kê, tờ bảng kê, tờ bản vẽ lắp sản phẩm; b) Đối với tài liệu bằng chữ: Dấu được đóng tại vị trí chính giữa, phía trên dòng chữ ghi tên sản phẩm đối với tờ bìa, tờ phê duyệt và tại góc trên, bên phải khung tên đối với tờ nội dung đầu tiên (tờ 1) của tài liệu.",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 7 khoản 2",
+      "source_page": 5
+    },
+    {
+      "clause_id": "TT05:D16_K1C_NAMES",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Người kiểm xác nhận tên sản phẩm, cụm, bộ phận, chi tiết bằng tiếng Việt, ngắn gọn, không nêu công dụng, vị trí lắp đặt và không ghi kèm tên, ký hiệu sản phẩm khác.",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "c) Tên sản phẩm và cụm, bộ phận, chi tiết của sản phẩm phải sử dụng tiếng Việt, yêu cầu ngắn gọn, phù hợp với thuật ngữ thường dùng, không nêu cụ thể các thông tin về công dụng, vị trí lắp đặt hoặc ghi kèm tên, ký hiệu các sản phẩm khác. Ví dụ: Không đặt tên “Giá để lắp kính ngắm”, thay bằng “Giá kính ngắm”; không đặt tên “Kính ngắm ngày đêm cho súng bắn tỉa SVĐ”, thay bằng “Kính ngắm ngày đêm KNNĐ-SVĐ”.",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 16 khoản 1 điểm c",
+      "source_page": 12
+    },
+    {
+      "clause_id": "TT05:D8_K1_OPTIONAL_PARTS",
+      "issuing_authority": "Bộ Quốc phòng",
+      "standard_code": "05/2026/TT-BQP",
+      "edition": "2026.1",
+      "effective_date": "2026-01-14",
+      "scope": "Người kiểm xác nhận đã xét các thành phần «nếu có»: bộ phận đồng bộ, hòm hộp, bao gói, hướng dẫn sử dụng (dấu T) và phân tích, thiết kế phần mềm.",
+      "check_kind": "HUMAN",
+      "rule_id": null,
+      "severity": "MAJOR",
+      "required_fact_kinds": [],
+      "params": {},
+      "source_quote": "c) Bộ tài liệu thiết kế dấu T, gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu T hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng (nếu có); phân tích và thiết kế phần mềm (nếu có). Bộ tài liệu thiết kế dấu T1 đến Tn có thành phần như bộ tài liệu thiết kế dấu T; d) Bộ tài liệu thiết kế dấu A, B gồm: Bản vẽ sản phẩm; bản vẽ các bộ phận đồng bộ theo sản phẩm (dấu A, B hoặc dấu I, nếu có); bản vẽ hòm hộp, bao gói (nếu có); điều kiện kỹ thuật; thuyết minh kỹ thuật; hướng dẫn sử dụng; phân tích và thiết kế phần mềm (nếu có);",
+      "source_verified": "Gemini (Antigravity), 2026-12-03",
+      "applies_to_marks": [
+        "T",
+        "A",
+        "B"
+      ],
+      "test_cases": [],
+      "approval_status": "APPROVED",
+      "approved_by": "CEO, 2026-12-03",
+      "source_ref": "Điều 8 khoản 1 điểm c, d",
+      "source_page": 6
+    }
+  ]
+}

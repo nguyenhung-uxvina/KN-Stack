@@ -1,0 +1,102 @@
+{
+  "pack_id": "TT05_2026",
+  "edition": "2026.1",
+  "decisions": [
+    {
+      "clause_id": "TT05:D16_K1C_NAMES",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "c89bcb459d17ce61596fde369ba3165383a20fdd0cbc8fc4126708c26716ff94"
+    },
+    {
+      "clause_id": "TT05:D16_K5A_SYMBOL_CHARSET",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "574e43ca14b70caad4343b329e986afe25d29daa320058eb73607e88d323cfc2"
+    },
+    {
+      "clause_id": "TT05:D16_K5B_SYMBOL_LENGTH",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "8451612e0613d54bb9d68555616ec144795868aaa9462cb37d50461edb9250db"
+    },
+    {
+      "clause_id": "TT05:D17_K2DD_TEXT_DOC_NO_GROUPS",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "3ac8ad5cdb34211e3acb6a6fcf914c9d36f20b18cdd5785eea5aafd698c769ed"
+    },
+    {
+      "clause_id": "TT05:D17_K2_CODE_STRUCTURE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "2f8f5b29ec5bf88218b9511fce8523ca98d54c825ec264b2fb0254bba382f6ac"
+    },
+    {
+      "clause_id": "TT05:D17_K3_DOC_SUFFIX",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "06935b1c54222416fbf5670a91d31eea2ca88330c71e0484a45c68ed5c16f58c"
+    },
+    {
+      "clause_id": "TT05:D17_K4_DRAWING_SET_SYMBOL",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "d7e7fa58eceb2a2fefa3c4b93ff28aee69f806d6e173a358182e93f63badb87d"
+    },
+    {
+      "clause_id": "TT05:D7_K2_STAMP_POSITION",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "977f198e8e331e5848ede942d902c8b3f3f00a1d13cb6d5e1df4a93ce99dd626"
+    },
+    {
+      "clause_id": "TT05:D8_K1C_COMPONENTS",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "3125310ac854639efbf15029e8cc220cbd25f21f2267d62541ef1e2a190974da"
+    },
+    {
+      "clause_id": "TT05:D8_K1D_COMPONENTS",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "c8049504b6347a3fdb9f1bd4ea7cb4fd1f9034242a73d6abc0200064da550f0c"
+    },
+    {
+      "clause_id": "TT05:D8_K1_OPTIONAL_PARTS",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "84db8eb9f2bcadbe1380223efdea81b92fcf321c8a872e619058658246c33b58"
+    },
+    {
+      "clause_id": "TT05:PL3_INDUSTRY_CODE",
+      "status": "APPROVED",
+      "approved_by": "CEO",
+      "decided_on": "2026-12-03",
+      "note": "Duyệt cả 12",
+      "clause_sha256": "fc11f8a4145e5a49b3d36766f9a30eed0ca27bdf95f993020acc9ae798ead80e"
+    }
+  ]
+}

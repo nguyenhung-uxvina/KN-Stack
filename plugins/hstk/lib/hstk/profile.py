@@ -57,6 +57,48 @@ class CombinedSet(BaseModel):
         )
 
 
+# TT: tính năng kỹ chiến thuật, ngoài danh mục Điều 17
+DocType = Literal["BV", "ĐK", "TM", "HS", "TH", "PM", "TT"]
+
+
+class DocumentEntry(BaseModel):
+    doc_type: DocType
+    role: Literal["body", "cover"]  # thân tài liệu hay tờ bìa
+    docx: str  # đường dẫn tương đối, không glob
+    pdf: str | None = None
+
+    @field_validator("docx")
+    @classmethod
+    def _docx_path(cls, v: str) -> str:
+        parts = v.replace("\\", "/").split("/")
+        if not v or v.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", v):
+            raise ValueError("docx: phải là đường dẫn tương đối, không phải đường dẫn tuyệt đối")
+        if ".." in parts:
+            raise ValueError("docx: đường dẫn không được chứa '..'")
+        if any(ch in v for ch in "*?["):
+            raise ValueError("docx: phải là một tệp cụ thể, không dùng ký tự glob")
+        if not v.lower().endswith(".docx"):
+            raise ValueError("docx: tệp phải có đuôi .docx")
+        return v
+
+    @field_validator("pdf")
+    @classmethod
+    def _pdf_path(cls, v: str | None) -> str | None:
+        if not v:
+            return v
+        if v.startswith(("/", chr(92))) or re.match(r"^[A-Za-z]:", v):
+            raise ValueError("pdf: phải là đường dẫn tương đối, không phải đường dẫn tuyệt đối")
+        if ".." in v.replace(chr(92), "/").split("/"):
+            raise ValueError("pdf: đường dẫn không được chứa '..'")
+        return v
+
+    @model_validator(mode="after")
+    def _bv_is_cover(self) -> "DocumentEntry":
+        if self.doc_type == "BV" and self.role != "cover":
+            raise ValueError("role: tài liệu loại BV chỉ có tờ bìa (role = cover)")
+        return self
+
+
 class DossierProfile(BaseModel):
     schema_version: int = 1
     product_name: str
@@ -74,7 +116,7 @@ class DossierProfile(BaseModel):
     units_per_mm: float | None = None  # drawing units per mm of paper; None = derive from the frame
     title_block_region: dict[str, float]
     code_regex: str
-    sheet_ref_regex: str = r"\btờ\s+(\d+)\b"
+    sheet_ref_regex: str = r"\btờ\s+(\d+)(?:\s*/\s*(\d+))?"
     tree_json: str | None = None
     tree_schema: Literal["wx_v1"] = "wx_v1"
     bom_table_y_range: tuple[float, float] | None = None  # relative y of the table area on the BOM sheet
@@ -83,6 +125,9 @@ class DossierProfile(BaseModel):
     line_styles: list[LineStyle] = []
     retired_terms: list[str] = []
     absent_document_patterns: list[str] = []
+    product_symbol: str = ""  # ví dụ giả "XX-00"
+    industry_code: str = ""  # hai chữ số, ví dụ giả "99"
+    documents: list[DocumentEntry] = []
     reference_dirs: list[str] = []
     reference_marker: str = "Tài liệu tham khảo"
     temp_dir_names: list[str] = ["_oda_in", "_oda_out"]
@@ -93,6 +138,8 @@ class DossierProfile(BaseModel):
         rx = _compile(info.field_name, v)
         if rx.groups < 1:
             raise ValueError(f"{info.field_name}: mẫu phải có ít nhất một nhóm bắt trong ngoặc tròn")
+        if info.field_name == "sheet_ref_regex" and rx.groups > 2:
+            raise ValueError("sheet_ref_regex: mẫu có nhiều nhất hai nhóm bắt (số tờ, và tuỳ chọn số tờ của bản vẽ)")
         return v
 
     @field_validator("code_regex")
@@ -108,6 +155,29 @@ class DossierProfile(BaseModel):
         for pat in v:
             if pat:
                 _compile("absent_document_patterns", pat)
+        return v
+
+    @field_validator("industry_code")
+    @classmethod
+    def _industry_code(cls, v: str) -> str:
+        if v and not re.fullmatch(r"\d{2}", v):
+            raise ValueError("industry_code: phải để trống hoặc đúng hai chữ số")
+        return v
+
+    @field_validator("documents")
+    @classmethod
+    def _documents_unique(cls, v: list[DocumentEntry]) -> list[DocumentEntry]:
+        seen: set[tuple[str, str]] = set()
+        files: set[str] = set()
+        for d in v:
+            norm = d.docx.replace(chr(92), "/").lower()
+            if norm in files:
+                raise ValueError(f"documents: hai mục cùng trỏ tới một tệp docx ({d.docx}); mỗi tệp chỉ khai một lần")
+            files.add(norm)
+            key = (d.doc_type, d.role)
+            if key in seen:
+                raise ValueError(f"documents: trùng cặp (doc_type, role) = ({d.doc_type}, {d.role})")
+            seen.add(key)
         return v
 
     @field_validator("paper_sizes")
@@ -191,8 +261,20 @@ def _best_glob(root: Path, suffix: str) -> str:
     return pattern if rel == "." else f"{rel}/{pattern}"
 
 
+def _paper_token(name: str, keys) -> str | None:
+    """Paper key found as a whole token at the end of the block name (same rule as dxf_sheet), else None."""
+    for key in keys:
+        if re.search(rf"(?:^|[\s_\-])({re.escape(key)})$", name, re.IGNORECASE):
+            return key
+    return None
+
+
 def _detect_frame_block(root: Path, dxf_glob: str) -> str:
-    """Block name containing 'khung' with the most INSERTs ('' if none found)."""
+    """Prefix of the print-frame blocks ('' if none found).
+
+    Among blocks named with 'khung' that have an INSERT, those ending in a paper size token win
+    (the common name before the token, without trailing spaces); otherwise the block with most INSERTs.
+    """
     if not dxf_glob:
         return ""
     import ezdxf
@@ -206,7 +288,22 @@ def _detect_frame_block(root: Path, dxf_glob: str) -> str:
                     counts[ins.dxf.name] += 1
         except Exception:  # unreadable DXF: leave the field empty
             continue
-    return min(counts, key=lambda n: (-counts[n], n)) if counts else ""
+    if not counts:
+        return ""
+    keys = DossierProfile.model_fields["paper_sizes"].default
+    stems = []
+    for name in sorted(counts):
+        token = _paper_token(name, keys)
+        if token:
+            stems.append(name[: len(name) - len(token)])
+    if stems:
+        first, last = min(stems), max(stems)  # the common prefix of all equals that of the extremes
+        k = 0
+        while k < min(len(first), len(last)) and first[k] == last[k]:
+            k += 1
+        if first[:k].rstrip():
+            return first[:k].rstrip()
+    return min(counts, key=lambda n: (-counts[n], n))
 
 
 def _detect_tree_json(root: Path) -> str | None:
@@ -241,6 +338,28 @@ def draft_profile(dossier_root: Path) -> DossierProfile:
     )
 
 
+def undeclared_word_files(profile: DossierProfile) -> list[str]:
+    """Relative paths ('/' separators, sorted) of the *.docx files under the dossier root that no `documents`
+    entry declares: they are not checked. Skips the _hstk folder and Word's «~$» lock files. Never raises."""
+    root = Path(profile.root)
+    declared = {d.docx.replace(chr(92), "/").lower() for d in profile.documents}
+    found = []
+    try:
+        for p in sorted(root.rglob("*")):
+            try:
+                rel = p.relative_to(root)
+                if (not p.is_file() or p.suffix.lower() != ".docx" or p.name.startswith("~$")
+                        or PROFILE_DIR in rel.parts[:-1]):
+                    continue
+            except (OSError, ValueError):
+                continue
+            if rel.as_posix().lower() not in declared:
+                found.append(rel.as_posix())
+    except OSError:
+        pass
+    return found
+
+
 def profile_problems(profile: DossierProfile) -> list[str]:
     problems: list[str] = []
     if not profile.product_name.strip():
@@ -253,6 +372,10 @@ def profile_problems(profile: DossierProfile) -> list[str]:
         problems.append("Chưa khai tên khối khung in (frame_block_prefix).")
     if not profile.code_regex:
         problems.append("Chưa khai mẫu ký hiệu sản phẩm (code_regex).")
+    if profile.documents and not profile.product_symbol.strip():
+        problems.append("Đã khai tài liệu chữ nhưng chưa khai ký hiệu sản phẩm (product_symbol).")
+    if profile.documents and not profile.industry_code.strip():
+        problems.append("Đã khai tài liệu chữ nhưng chưa khai mã ngành (industry_code).")
     if profile.classified_ok is False:
         problems.append("Chưa xác nhận độ mật: CEO phải đặt classified_ok=true trước khi chạy (cửa C0).")
     return problems
