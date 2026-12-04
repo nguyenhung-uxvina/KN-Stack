@@ -44,13 +44,32 @@ class CombinedSet(BaseModel):
     dxf: str
     pdf: str
     dwg: str | None = None
-    cell_dx: float
-    cell_dy: float
-    columns: int
-    cell_y_margin: float = 0.0  # cell n spans y in [oy - margin, oy + cell_dy - margin)
+    # grid: sheet n sits in cell n of a regular grid (cell_dx, cell_dy, columns);
+    # frames: sheet n is the box of the print-frame INSERT of the combined DXF whose name matches
+    # frame_name_regex with group 1 = n, followed by a frame block name («S07_Khung in A4»)
+    layout: Literal["grid", "frames"] = "grid"
+    cell_dx: float | None = None
+    cell_dy: float | None = None
+    columns: int | None = None
+    cell_y_margin: float = 0.0  # grid: cell n spans y in [oy - margin, oy + cell_dy - margin)
+    frame_name_regex: str = r"^S(\d+)_"
+
+    @model_validator(mode="after")
+    def _layout(self) -> "CombinedSet":
+        if self.layout == "grid":
+            if not (self.cell_dx and self.cell_dx > 0 and self.cell_dy and self.cell_dy > 0
+                    and self.columns and self.columns > 0):
+                raise ValueError("combined: lưới (layout grid) cần cell_dx, cell_dy, columns lớn hơn 0")
+        else:
+            rx = _compile("combined.frame_name_regex", self.frame_name_regex)
+            if rx.groups < 1:
+                raise ValueError("combined.frame_name_regex: mẫu phải có nhóm bắt số tờ")
+        return self
 
     def origin(self, n: int) -> tuple[float, float]:
-        """Origin of cell n (1-based): (dx*((n-1)%columns), -dy*((n-1)//columns))."""
+        """Grid only. Origin of cell n (1-based): (dx*((n-1)%columns), -dy*((n-1)//columns))."""
+        if self.layout != "grid":
+            raise ValueError("combined: bộ gộp theo khung không có gốc ô cố định")
         return (
             float(self.cell_dx * ((n - 1) % self.columns)),
             float(-self.cell_dy * ((n - 1) // self.columns)),
@@ -111,14 +130,18 @@ class DossierProfile(BaseModel):
     sheet_dxf_glob: str
     sheet_pdf_glob: str
     sheet_number_regex: str = r"^(\d+)_"
-    frame_block_prefix: str
+    frame_block_prefix: str | list[str]  # one prefix or several; case ignored, xref «$n$» ignored
     paper_sizes: dict[str, tuple[float, float]] = {"A3": (420, 297), "A4": (210, 297)}
     units_per_mm: float | None = None  # drawing units per mm of paper; None = derive from the frame
     title_block_region: dict[str, float]
+    # blocks drawing the title block: when one is on a sheet, the title block is its bounding box, not the region
+    title_block_prefix: list[str] = []
+    # short title blocks of continuation sheets (no name): the name is not compared on those sheets
+    continuation_title_block_prefix: list[str] = []
     code_regex: str
     sheet_ref_regex: str = r"\btờ\s+(\d+)(?:\s*/\s*(\d+))?"
     tree_json: str | None = None
-    tree_schema: Literal["wx_v1"] = "wx_v1"
+    tree_schema: Literal["wx_v1", "wx_v2"] = "wx_v1"  # wx_v2: flat sheet list danh_sach_to
     bom_table_y_range: tuple[float, float] | None = None  # relative y of the table area on the BOM sheet
     combined: CombinedSet | None = None
     text_heights: TextHeights = TextHeights()
@@ -140,6 +163,13 @@ class DossierProfile(BaseModel):
             raise ValueError(f"{info.field_name}: mẫu phải có ít nhất một nhóm bắt trong ngoặc tròn")
         if info.field_name == "sheet_ref_regex" and rx.groups > 2:
             raise ValueError("sheet_ref_regex: mẫu có nhiều nhất hai nhóm bắt (số tờ, và tuỳ chọn số tờ của bản vẽ)")
+        return v
+
+    @field_validator("frame_block_prefix")
+    @classmethod
+    def _frame_prefix(cls, v: str | list[str]) -> str | list[str]:
+        if isinstance(v, list) and any(not isinstance(x, str) or not x.strip() for x in v):
+            raise ValueError("frame_block_prefix: mỗi tiền tố trong danh sách phải là chuỗi khác rỗng")
         return v
 
     @field_validator("code_regex")
@@ -306,20 +336,22 @@ def _detect_frame_block(root: Path, dxf_glob: str) -> str:
     return min(counts, key=lambda n: (-counts[n], n))
 
 
-def _detect_tree_json(root: Path) -> str | None:
+def _detect_tree_json(root: Path) -> tuple[str | None, str]:
+    """(relative path of the product-tree JSON or None, its schema: wx_v2 when it has danh_sach_to)."""
     for p in sorted(_files(root, ".json")):
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
         except Exception:
             continue
         if isinstance(data, dict) and _TREE_KEY in data:
-            return p.relative_to(root).as_posix()
-    return None
+            return p.relative_to(root).as_posix(), ("wx_v2" if "danh_sach_to" in data else "wx_v1")
+    return None, "wx_v1"
 
 
 def draft_profile(dossier_root: Path) -> DossierProfile:
     root = Path(dossier_root).resolve()
     dxf_glob = _best_glob(root, ".dxf")
+    tree_json, tree_schema = _detect_tree_json(root)
     return DossierProfile(
         product_name="",
         mark="T",
@@ -333,7 +365,8 @@ def draft_profile(dossier_root: Path) -> DossierProfile:
         frame_block_prefix=_detect_frame_block(root, dxf_glob),
         title_block_region={"y_max": 0.21, "x_min_landscape": 0.5},
         code_regex="",
-        tree_json=_detect_tree_json(root),
+        tree_json=tree_json,
+        tree_schema=tree_schema,
         combined=None,
     )
 

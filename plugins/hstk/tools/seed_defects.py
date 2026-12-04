@@ -27,7 +27,7 @@ from hstk.rules.docs import cover_symbol_violations  # noqa: E402
 from hstk.rules.tt05 import text_doc_symbol_violations  # noqa: E402
 from hstk.text import nfc  # noqa: E402
 
-from hstk.extract.dxf_sheet import find_frame, in_title_block, text_of  # noqa: E402
+from hstk.extract.dxf_sheet import TITLE_BLOCK_TOL_MM, find_frame, in_title_block, text_of, title_block_boxes  # noqa: E402
 from hstk.extract.inventory import discover_sheets  # noqa: E402
 from hstk.profile import PROFILE_DIR, DossierProfile, load_profile, save_profile  # noqa: E402
 from hstk.render import render_sheet_pdf  # noqa: E402
@@ -95,7 +95,11 @@ def _add_note(profile: DossierProfile, n: int, text: str) -> None:
     if comb is not None:
         cpath = _under(profile, comb.dxf)
         cdoc = ezdxf.readfile(str(cpath))
-        ox, oy = comb.origin(n)
+        if comb.layout == "frames":  # the sheet sits translated so that its frame lands on its frame cell
+            x0, y0, _, _ = _cell_box(profile, cdoc, n)
+            ox, oy = x0 - extmin.x, y0 - extmin.y
+        else:
+            ox, oy = comb.origin(n)
         cdoc.modelspace().add_mtext(text, dxfattribs={**attribs, "insert": (pos[0] + ox, pos[1] + oy)})
         cdoc.saveas(cpath)
 
@@ -124,10 +128,12 @@ def _retired_term(profile, item):
     path = _sheet_dxf(profile, n)
     doc = ezdxf.readfile(str(path))
     extmin, extmax, _, upm = _frame(profile, doc)
+    boxes, _ = title_block_boxes(profile, doc.modelspace())
     best = None
     for e in doc.modelspace().query("MTEXT TEXT"):
         _, height, pt = text_of(e)
-        if in_title_block(profile, pt, extmin, extmax) and (best is None or height > best[0]):
+        if (in_title_block(profile, pt, extmin, extmax, boxes, TITLE_BLOCK_TOL_MM * upm)
+                and (best is None or height > best[0])):
             best = (height, e)
     if best is None:
         raise ValueError("không thấy chữ trong ô tên")
@@ -180,6 +186,20 @@ def _bom_cell(profile, item):
     raise ValueError(f"không thấy ô «{old}» ở dòng {row} của bảng kê tờ {n}")
 
 
+def _cell_box(profile, cdoc, n: int) -> tuple[float, float, float, float]:
+    """(x, y, width, height) of the cell of sheet n in the combined DXF."""
+    comb = profile.combined
+    if comb.layout == "frames":
+        from hstk.extract.combined import frame_cells
+
+        box = frame_cells(profile, cdoc.modelspace()).get(n)
+        if box is None:
+            raise ValueError(f"bộ gộp không có khung của tờ {n}")
+        return box[0], box[1], box[2] - box[0], box[3] - box[1]
+    ox, oy = comb.origin(n)
+    return ox, oy - comb.cell_y_margin, comb.cell_dx, comb.cell_dy
+
+
 def _combined_extra_entity(profile, item):
     comb = profile.combined
     if comb is None:
@@ -188,9 +208,9 @@ def _combined_extra_entity(profile, item):
     _sheet_dxf(profile, n)
     cpath = _under(profile, comb.dxf)
     doc = ezdxf.readfile(str(cpath))
-    ox, oy = comb.origin(n)
-    y = oy - comb.cell_y_margin + 0.5 * comb.cell_dy
-    doc.modelspace().add_line((ox + 0.1 * comb.cell_dx, y), (ox + 0.2 * comb.cell_dx, y))
+    x0, y0, dx, dy = _cell_box(profile, doc, n)
+    y = y0 + 0.5 * dy
+    doc.modelspace().add_line((x0 + 0.1 * dx, y), (x0 + 0.2 * dx, y))
     doc.saveas(cpath)
     return [_exp("COMBINED_ENTITY_COUNT", n, comb.dxf)]
 
@@ -217,11 +237,12 @@ def _reference_unmarked(profile, item):
         raise ValueError(f"không có tệp tham khảo {rel}")
     marker = re.escape(profile.reference_marker)
     doc = ezdxf.readfile(str(path))
-    extmin, extmax, _, _ = _frame(profile, doc)
+    extmin, extmax, _, upm = _frame(profile, doc)
+    boxes, _ = title_block_boxes(profile, doc.modelspace())
     changed = False
     for e in doc.modelspace().query("MTEXT TEXT"):
         plain, _, pt = text_of(e)
-        if not in_title_block(profile, pt, extmin, extmax):
+        if not in_title_block(profile, pt, extmin, extmax, boxes, TITLE_BLOCK_TOL_MM * upm):
             continue
         raw = _raw_text(e)
         new = re.sub(rf"\s*\(\s*{marker}\s*\)", "", raw)

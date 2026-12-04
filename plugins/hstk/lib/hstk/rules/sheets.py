@@ -12,6 +12,7 @@ V = "0.1.0"
 HEIGHT_TOL = 0.05
 DASH_TOL = 0.1
 PDF_TOL = 1.0
+TABLE_DOC_TYPES = ("BK", "DK", "SM", "TC")  # sheets that are tables: bill, bill list, bought-in list, references
 FRAME_WORDS = {
     "MISSING_FRAME": "thiếu khung in",
     "AMBIGUOUS_PAPER": "không rõ khổ giấy",
@@ -75,7 +76,7 @@ def _tb_diffs(tb: Fact, frame: Fact, t: Fact) -> list[str]:
     if not first or _norm(first) not in _norm(v.get("code_text") or ""):
         diffs.append(f"ký hiệu: bản vẽ «{v.get('code_text') or 'không có'}», cây «{tv['code'] or 'không có'}»")
     a, b = _norm(v["name"], True), _norm(tv["name"], True)
-    if not a or not (a == b or a in b or b in a):
+    if not v.get("continuation") and (not a or not (a == b or a in b or b in a)):
         diffs.append(f"tên: bản vẽ «{v['name']}», cây «{tv['name']}»")
     for label, mine, theirs in (("tờ", v["sheet_no"], tv["sheet_no"]),
                                 ("số tờ", v["sheet_total"], tv["sheet_total"]),
@@ -173,7 +174,7 @@ def _near(h: float, values: list[float]) -> bool:
 def text_height_standard(ctx: RuleContext, clause: Clause):
     th = ctx.profile.text_heights
     table_sheets = {n for n, t in _by_sheet(ctx.facts("tree_sheet")).items()
-                    if t.value["doc_type"] in ("BK", "DK")}
+                    if t.value["doc_type"] in TABLE_DOC_TYPES}
     allowed = ", ".join(f"{x:g}" for x in th.allowed)
     for f in sheet_facts(ctx, "text"):
         h = f.value["height_mm"]
