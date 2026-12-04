@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 — Đợt 3
+
+- Chạy trên hồ sơ thật thứ hai (dữ liệu để ngoài kho). Các chỗ HSTK gắn cứng với hồ sơ của Đợt 1 và Đợt 2 đã được gỡ; mỗi chỗ sửa có kiểm thử trên hồ sơ giả.
+- Cây sản phẩm sơ đồ `wx_v2` (bộ trích `tree@0.2.0`): một danh sách phẳng `danh_sach_to` mang `loai` từng tờ; dòng bảng kê gắn với tờ BK cùng mã; ký hiệu không lấy từ `bang_doi_ma`. `init` dò sơ đồ theo khoá `danh_sach_to`; bộ đọc wx_v1 gặp cây wx_v2 thì lời lỗi gợi ý khai `tree_schema`.
+- Khung in (`dxf_sheet@0.2.0`): `frame_block_prefix` nhận danh sách tiền tố; so tên khối không phân biệt hoa thường, bỏ tiền tố `$n$` của khối gắn từ xref; khổ giấy lấy từ phần sau tiền tố («KhungA3», «khung in A3»). Khối ô tên đã khai không bao giờ là khung in; khối ghi khổ giấy được ưu tiên.
+- Ô tên: trường mới `title_block_prefix`, `continuation_title_block_prefix`. Tờ có khối ô tên thì vùng ô tên là khung bao của khối thay cho tỉ lệ cố định của khung; ô tên phụ của tờ tiếp theo không có tên và luật không so tên. Tên không bao giờ lấy từ chữ khớp `code_regex`; hàng tên sản phẩm riêng trong ô tên không được lấy làm tên khi còn chữ khác cao bằng nó. Bảng kê miễn kiểm cỡ chữ thân: thêm loại tờ DK, SM, TC.
+- Bảng kê (`bom@0.2.0`): dòng và ô theo đường kẻ của bảng, chữ xuống dòng trong ô được nối; bảng không có đường kẻ giữ cách gom cũ theo độ cao chữ. Trên hồ sơ của Đợt 2, kết quả trích bảng kê không đổi.
+- Bộ gộp (`combined@0.2.0`): `combined.layout` «frames» cho bộ gộp đặt mỗi tờ trong một khối khung in mang số tờ (`frame_name_regex`, mặc định `^S(\d+)_`); ô là khung bao của khối, khối ô tên bị loại. `layout` «grid» là mặc định, giữ như cũ. Công cụ cấy lỗi hiểu cả hai cách bố trí và vùng ô tên theo khối.
+- Không luật nào bị tắt hay nới. Hồi quy trên hồ sơ của Đợt 2: số phát hiện và kết quả mục kiểm có người không đổi; mọi dữ kiện trùng bản mốc, chỉ thêm khoá `continuation` của ô tên.
+- Phiên bản 0.3.0.
+
 ## 0.2.0 — Đợt 2
 
 - Gói NOI_BO_WX lên ấn bản 2026.2 (SHEET_REF_IN_RANGE đổi nội dung) và chờ CEO duyệt lại; tệp duyệt 2026.1 giữ làm bản ghi lịch sử nên mọi điều khoản đang PENDING. Bộ sinh gói gặp tệp duyệt của ấn bản cũ thì đặt mọi điều khoản về PENDING và in cảnh báo thay vì dừng.

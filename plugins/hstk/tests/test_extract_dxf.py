@@ -185,3 +185,81 @@ def test_extract_all_isolates_other_extractors(tmp_path, monkeypatch, target, ki
     bad = [f for f in facts if f.kind == kind and f.quality == "UNREADABLE"]
     assert len(bad) == 1 and "ValueError: odd" in bad[0].value[key]
     assert any(f.kind == "title_block" for f in facts)  # other extractors still ran
+
+
+# --- frame block names (Đợt 3): several prefixes, case ignored, xref «$n$» ignored, paper right after prefix
+
+import pytest as _pytest
+
+from hstk.extract.dxf_sheet import frame_match
+
+
+class _P:
+    paper_sizes = {"A3": (420, 297), "A4": (210, 297)}
+
+    def __init__(self, prefix):
+        self.frame_block_prefix = prefix
+
+
+@_pytest.mark.parametrize("prefix,name,expected", [
+    ("Khung in", "Khung in A3", (True, "A3")),
+    ("Khung in", "khung in A4", (True, "A4")),
+    ("Khung in", "$12$Khung in A3", (True, "A3")),
+    (["Khung in", "Khung"], "KhungA3", (True, "A3")),
+    (["Khung in", "Khung"], "khung ten", (True, None)),
+    (["Khung in", "khung"], "$11$khungA4", (True, "A4")),
+    (["Khung in", "Khung A"], "$2$Khung A3", (True, "A3")),
+    ("Khung in", "Khung in ngang A3", (True, "A3")),
+    ("Khung in", "Khung in ngang", (True, None)),
+    ("Khung in", "khung ten", (False, None)),
+    (["Khung in"], "S01_Khung in A4", (False, None)),
+])
+def test_frame_match(prefix, name, expected):
+    assert frame_match(_P(prefix), name) == expected
+
+
+def test_frame_found_for_lowercase_and_bound_names(tmp_path):
+    import ezdxf
+
+    from hstk.extract.dxf_sheet import find_frame
+
+    for i, name in enumerate(["khung in A3", "$4$Khung in A3"]):
+        doc = ezdxf.new()
+        doc.blocks.new("khung ten").add_lwpolyline([(0, 0), (100, 0), (100, 50)])
+        doc.modelspace().add_blockref("khung ten", (0, 0))  # first in drawing order, matches «Khung», no paper
+        blk = doc.blocks.new(name)
+        blk.add_lwpolyline([(0, 0), (8400, 0), (8400, 5940), (0, 5940)], close=True)
+        doc.modelspace().add_blockref(name, (0, 0))
+        prof = _P(["Khung in", "Khung"])
+        prof.units_per_mm = None
+        (box_min, box_max, paper, upm), problem = find_frame(prof, doc.modelspace())
+        assert problem is None and paper == "A3" and upm == _pytest.approx(20.0)
+
+
+def test_profile_accepts_a_list_of_frame_prefixes(tmp_path):
+    from fake_dossier import make_fake_dossier
+
+    from hstk.profile import DossierProfile
+
+    p = make_fake_dossier(tmp_path)
+    data = p.model_dump(mode="json")
+    data["frame_block_prefix"] = ["KhungIn", "Khung in"]
+    assert DossierProfile.model_validate(data).frame_block_prefix == ["KhungIn", "Khung in"]
+    data["frame_block_prefix"] = ["KhungIn", " "]
+    with _pytest.raises(ValueError, match="frame_block_prefix"):
+        DossierProfile.model_validate(data)
+
+
+def test_declared_title_block_is_never_the_frame():
+    import ezdxf
+
+    from hstk.extract.dxf_sheet import find_frame
+
+    doc = ezdxf.new()
+    doc.blocks.new("khung ten").add_lwpolyline([(0, 0), (100, 0), (100, 50)])
+    doc.modelspace().add_blockref("khung ten", (0, 0))
+    prof = _P(["Khung in", "Khung"])
+    prof.units_per_mm = None
+    assert find_frame(prof, doc.modelspace())[1][0] == "AMBIGUOUS_PAPER"
+    prof.title_block_prefix = ["khung ten"]
+    assert find_frame(prof, doc.modelspace()) == (None, None)  # thiếu khung in

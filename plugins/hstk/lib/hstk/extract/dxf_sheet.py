@@ -13,7 +13,7 @@ from hstk.contracts import Fact, Locator
 from hstk.extract.errors import describe
 from hstk.text import nfc
 
-EXTRACTOR = "dxf_sheet@0.1.0"
+EXTRACTOR = "dxf_sheet@0.2.0"
 _LINE_TYPES = {"LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELLIPSE"}
 _INT = re.compile(r"^\d+$")
 
@@ -44,6 +44,8 @@ def _fact(kind: str, doc: str, sheet: int, key: str, value: dict[str, Any], *,
     )
 
 
+NAME_HEIGHT_TIE_MM = 0.05  # two title-block texts this close in height are equally tall
+TITLE_BLOCK_TOL_MM = 0.5  # a text may sit this far outside the title-block INSERT box and still belong to it
 SHEET_REF_CODE_GAP = 40  # max characters between the end of a code and the «tờ n/m» that follows it
 
 
@@ -55,16 +57,64 @@ def _token(profile, name: str) -> str | None:
     return None
 
 
+_BIND_PREFIX = re.compile(r"^(?:\$\d+\$)+")  # «$12$» left on block names bound from an xref
+
+
+def _prefixes(value) -> list[str]:
+    return [value] if isinstance(value, str) else list(value or [])
+
+
+def block_matches(prefixes, name: str) -> str | None:
+    """The block name without its xref binding prefix when it starts with one of the prefixes (case ignored),
+    else None."""
+    bare = _BIND_PREFIX.sub("", name)
+    folded = bare.casefold()
+    for p in _prefixes(prefixes):
+        if p and folded.startswith(p.casefold()):
+            return bare
+    return None
+
+
+def frame_match(profile, name: str) -> tuple[bool, str | None]:
+    """(is a print-frame block, paper key or None). Paper: the rest of the name after a matching prefix, stripped
+    of blanks, «_» and «-», when it is a paper key («khungA4», «Khung in A3»); else a paper token ending the name."""
+    bare = _BIND_PREFIX.sub("", name)
+    folded = bare.casefold()
+    matched = False
+    for p in _prefixes(profile.frame_block_prefix):
+        if p and folded.startswith(p.casefold()):
+            matched = True
+            rest = bare[len(p):].strip(" _-").casefold()
+            for key in profile.paper_sizes:
+                if rest == key.casefold():
+                    return True, key
+    return (True, _token(profile, bare)) if matched else (False, None)
+
+
+def print_frame_match(profile, name: str) -> tuple[bool, str | None]:
+    """frame_match, except that a block the profile declares as a title block is never a print frame."""
+    title_blocks = [*_prefixes(getattr(profile, "title_block_prefix", [])),
+                    *_prefixes(getattr(profile, "continuation_title_block_prefix", []))]
+    if block_matches(title_blocks, name):
+        return False, None
+    return frame_match(profile, name)
+
+
 def _close(a: float, b: float) -> bool:
     return abs(a - b) <= 0.01 * b
 
 
 def find_frame(profile, msp):
     """Return ((extmin, extmax, paper, upm), None) or (None, (quality, value)); (None, None) if no frame block."""
+    candidates = []
     for ins in msp.query("INSERT"):
+        is_frame, token = print_frame_match(profile, ins.dxf.name)
+        if is_frame:
+            candidates.append((ins, token))
+    # a block naming its paper wins over another block that only matches a prefix (e.g. a title block)
+    candidates.sort(key=lambda c: c[1] is None)
+    for ins, token in candidates:
         name = ins.dxf.name
-        if not name.startswith(profile.frame_block_prefix):
-            continue
         box = bbox.extents([ins])
         if not box.has_data:
             continue
@@ -80,7 +130,6 @@ def find_frame(profile, msp):
             pw, ph = profile.paper_sizes[key]
             return _close(long_, max(pw, ph) * upm) and _close(short, min(pw, ph) * upm)
 
-        token = _token(profile, name)
         if upm:
             if token:
                 paper = token if fits(token) else None
@@ -106,7 +155,30 @@ def text_of(e) -> tuple[str, float, Any]:
     return nfc(e.dxf.text), float(e.dxf.height), e.dxf.insert
 
 
-def in_title_block(profile, pt, extmin, extmax) -> bool:
+def title_block_boxes(profile, msp) -> tuple[list, bool]:
+    """Bounding boxes of the title-block INSERTs named in the profile, and whether the sheet carries only a
+    continuation (short) title block. ([], False) when the profile names none or none is on the sheet."""
+    full, short = [], []
+    for ins in msp.query("INSERT"):
+        name = ins.dxf.name
+        if block_matches(profile.continuation_title_block_prefix, name):
+            target = short
+        elif block_matches(profile.title_block_prefix, name):
+            target = full
+        else:
+            continue
+        box = bbox.extents([ins])
+        if box.has_data:
+            target.append(box)
+    return full + short, bool(short) and not full
+
+
+def in_title_block(profile, pt, extmin, extmax, boxes=None, tol: float = 0.0) -> bool:
+    """Inside a title-block box (when the sheet has one, within tol drawing units), else inside the region the
+    profile gives as fractions of the frame."""
+    if boxes:
+        return any(b.extmin.x - tol <= pt.x <= b.extmax.x + tol and b.extmin.y - tol <= pt.y <= b.extmax.y + tol
+                   for b in boxes)
     w = extmax.x - extmin.x
     h = extmax.y - extmin.y
     reg = profile.title_block_region
@@ -152,9 +224,10 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
     code_re = re.compile(profile.code_regex)
     ref_re = re.compile(profile.sheet_ref_regex, re.IGNORECASE)
     tb_texts = []  # (plain, height_mm, point, dxftype)
+    boxes, continuation = title_block_boxes(profile, msp)
     for e in msp.query("MTEXT TEXT"):
         plain, height, pt = text_of(e)
-        inside = in_title_block(profile, pt, extmin, extmax)
+        inside = in_title_block(profile, pt, extmin, extmax, boxes, TITLE_BLOCK_TOL_MM * upm)
         h = e.dxf.handle
         facts.append(_fact("text", doc_id, sheet, h,
                            {"text": plain, "height_mm": height / upm, "in_title_block": inside},
@@ -180,8 +253,20 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
             code, code_text = m.group(0), " ".join(plain.split())
             break
     name, name_h = "", 0.0
-    if tb_texts:
-        top = max(tb_texts, key=lambda t: t[1])
+    # the name is the tallest title-block text that is neither a code nor a bare number (a code as tall as the
+    # name must not win); a continuation title block carries no name
+    names = [t for t in tb_texts
+             if not _INT.match(t[0].strip()) and not (profile.code_regex and code_re.search(t[0]))]
+    # some title-block forms carry the product name on a row of its own, as tall as the name: that row is not the
+    # name of a sheet when another text at least as tall is there
+    product = " ".join(getattr(profile, "product_name", "").split()).casefold()
+    others = [t for t in names if " ".join(t[0].split()).casefold() != product]
+    if product and others and len(others) < len(names):
+        tallest = max(t[1] for t in names if t not in others)
+        if max(t[1] for t in others) >= tallest - NAME_HEIGHT_TIE_MM:
+            names = others
+    if names and not continuation:
+        top = max(names, key=lambda t: t[1])
         name, name_h = " ".join(top[0].split()), top[1]
     ints = sorted((t for t in tb_texts if _INT.match(t[0].strip())), key=lambda t: t[2].x)[-2:]
     sheet_no = sheet_total = None
@@ -189,7 +274,7 @@ def extract_sheet(profile, dxf_path: Path, sheet: int) -> list[Fact]:
         sheet_no, sheet_total = int(ints[0][0]), int(ints[1][0])
     facts.append(_fact("title_block", doc_id, sheet, "title_block", {
         "code": code, "code_text": code_text, "name": name, "sheet_no": sheet_no, "sheet_total": sheet_total,
-        "name_height_mm": name_h,
+        "name_height_mm": name_h, "continuation": continuation,
         "texts": [" ".join(t[0].split()) for t in sorted(tb_texts, key=lambda t: (-t[2].y, t[2].x))]},
         unit="mm"))
 
