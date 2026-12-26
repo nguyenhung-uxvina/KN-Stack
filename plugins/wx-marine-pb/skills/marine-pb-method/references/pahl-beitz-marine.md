@@ -6,7 +6,8 @@ Tài liệu phương pháp dùng chung. **Không chứa thiết kế.** Nhãn ng
 
 ```
 <HS>/
-├── 00_Phuong_phap/        Project_profile.md, bản sao phương pháp nếu cần
+├── 00_Phuong_phap/        Project_profile.md, bản sao phương pháp, và bốn tệp sống:
+│                          ICD.md, So_no_tich_hop.md, Nhat_ky_thiet_ke.md, Trang_thai_du_an.md
 ├── 00_Dau_vao/            thông số tải nhiệm vụ, bài học dự án cũ, benchmark
 ├── 01_P1_Lam_ro_nhiem_vu/ (+ Chuyen_nganh/)
 ├── 02_P2_Khai_niem/       (+ Chuyen_nganh/, Van_ban/)
@@ -24,12 +25,14 @@ Tài liệu phương pháp dùng chung. **Không chứa thiết kế.** Nhãn ng
    - `thiet_ke = moi` thì làm P2 đầy đủ;
    - `thiet_ke = cai_tien` thì P2 được rút gọn (≥ 2 biến thể), có lý do ghi trong gói P1.
 4. Dòng **E-M-S** (năng lượng – vật chất – tín hiệu) xuyên cả 4 phase `[PB-2.1]`.
-5. **Cổng** G1 (sau P1), G2 (sau P2), G3 (sau P3), GR (phát hành, sau P4) (ánh xạ, theo hệ 3-Gate KN-Stack `[KN:gate1/2/3]`, `[KN:helix-quality-gate]`). Cổng **không tự động hóa**: agent cổng chỉ đề xuất, CEO quyết.
+5. **Cổng** G1 (sau P1), G2 (sau P2), G3 (sau P3), GR (phát hành, sau P4) (ánh xạ, theo hệ 3-Gate KN-Stack `[KN:gate1/2/3]`, `[KN:helix-quality-gate]`; GR tương ứng Gate 4 của HELIX). Cổng **không tự động hóa**: agent cổng chỉ đề xuất, CEO quyết.
 6. **Quy tắc chấm cổng:**
    - Chỉ dòng `-a` là điểm 0–4 có trọng số, so với ngưỡng.
    - Mọi dòng khác là điều kiện bắt buộc, chấm Đạt / Không đạt.
    - Không đạt một dòng bắt buộc thì kết luận **CẦN SỬA**. Ngoại lệ là dòng ghi "tối đa ĐẠT CÓ ĐIỀU KIỆN" (G1-c, G3-c).
-   - ĐẠT CÓ ĐIỀU KIỆN: mỗi điều kiện có chủ và hạn trong phase sau.
+   - ĐẠT CÓ ĐIỀU KIỆN: mỗi điều kiện có chủ và hạn trong phase sau, và là một mục trong sổ nợ.
+   - Biên bản ghi thêm **mức điểm HELIX** của dòng `-a` (≥ 3,5 PASS; ≥ 3,0 CONDITIONAL PASS; ≥ 2,5 REVISE; dưới 2,5 FAIL). Mức này không thay kết luận cổng. Điểm dưới 2,5 thì nêu ngay ba hướng cho CEO (mục 6).
+7. **Bốn cơ chế xuyên phase** (ánh xạ từ HELIX, chi tiết ở `helix-sync.md`): sổ giao diện `ICD.md` có phiên bản v0…v4, sổ nợ tích hợp, nhật ký thiết kế, bảng trạng thái dự án.
 
 ```
 P1 ─G1─▶ P2 ─G2─▶ P3 ─G3─▶ P4 ─GR─▶ Chế tạo / nộp đăng kiểm
@@ -59,6 +62,7 @@ P1 ─G1─▶ P2 ─G2─▶ P3 ─G3─▶ P4 ─GR─▶ Chế tạo / nộp 
 
 **Đầu ra** → `01_P1_Lam_ro_nhiem_vu/`:
 - `P1_Danh_sach_yeu_cau.md`; `P1_Truu_tuong_hoa_Cau_truc_chuc_nang.md`; `P1_Ke_hoach_kiem_chung.md`; `P1_Ho_so_ban_giao.md`;
+- `00_Phuong_phap/ICD.md` lên **v1**; sổ nợ và nhật ký cập nhật;
 - hồ sơ ĐK khởi tạo ở P1 (A.1, A.2, A.9; H.1 nếu bật C2).
 
 Bảng danh sách yêu cầu có các cột: `ID | Đề mục | Yêu cầu | Giá trị/Bất đẳng thức | D/W(mức) | Người chịu trách nhiệm | Nguồn | Kiểm chứng A/I/T/D | Phiên bản`.
@@ -76,6 +80,8 @@ Bảng danh sách yêu cầu có các cột: `ID | Đề mục | Yêu cầu | Gi
 | G1-g | Mỗi D có A/I/T/D; yêu cầu an toàn có T hoặc D | 100% |
 | G1-h | D từ quy chuẩn trỏ tới một dòng `Ma_tran_can_cu.md` | 100% |
 | G1-i | Với `usv`/`ban_ngam`: có H.1 ConOps/ODD bản R0 | Có |
+| G1-j | ICD v1: mỗi cặp chuyên ngành đang bật có giao diện đã nêu thông số cần giữ, hoặc ghi `Không có` kèm lý do | 100% cặp |
+| G1-k | Sổ nợ: mục `CAO` còn mở | 0 |
 
 ## 3. P2 — Khái niệm `[KL9-III]`
 
@@ -96,6 +102,7 @@ Bảng danh sách yêu cầu có các cột: `ID | Đề mục | Yêu cầu | Gi
 **Đầu ra** → `02_P2_Khai_niem/`:
 - `P2_Cau_truc_chuc_nang.md`, `P2_Hop_hinh_thai.md`, `P2_Danh_sach_chon_loc.md`, `P2_Bien_the_khai_niem.md`, `P2_Danh_gia_VDI2225.md`, `P2_Khai_niem_chon.md`;
 - `P2_Du_toan_so_bo.md` (CT); `P2_Ho_so_ban_giao.md`;
+- `00_Phuong_phap/ICD.md` lên **v2** cho khái niệm được chọn; sổ nợ và nhật ký cập nhật;
 - hồ sơ ĐK bản `sb` theo danh mục.
 
 **Cổng G2:**
@@ -112,6 +119,8 @@ Bảng danh sách yêu cầu có các cột: `ID | Đề mục | Yêu cầu | Gi
 | G2-h | Dự toán khoảng trong chi phí cho phép | Trong khoảng |
 | G2-i | H.2 sb không còn mối nguy "không chấp nhận" chưa có biện pháp | 0 tồn |
 | G2-j | Điều kiện G1 đã đóng, hoặc chỉ còn mục chờ CEO/bên ngoài có chủ và hạn | 100% |
+| G2-k | ICD v2: đã đánh dấu giao diện tới hạn; giao diện tới hạn còn `Chưa định` | 0 |
+| G2-l | Sổ nợ: mục `CAO` còn mở | 0 |
 
 ## 4. P3 — Hiện thân `[PB-EDSA]` §7.1
 
@@ -155,11 +164,11 @@ Bảng danh sách yêu cầu có các cột: `ID | Đề mục | Yêu cầu | Gi
 - kết cấu (≤ 24 m): ISO 12215-5 / quy phạm; trình tự áp lực → ứng suất cho phép → tôn → khoảng nẹp → mô đun.
 
 **Đầu ra** → `03_P3_Hien_than/`:
-- `P3_Yeu_cau_quyet_dinh_hien_than.md`, `P3_ICD.md`, `P3_Bo_cuc_so_bo.md`, `P3_Bo_cuc_dinh_hinh.md`, `P3_DFX_va_3_quy_tac.md`, `P3_Danh_gia_Rt_Re.md`, `P3_BOM_so_bo.md`, `P3_Phuong_an_che_tao.md`, `P3_Du_toan.md`, `P3_Ho_so_ban_giao.md`;
+- `P3_Yeu_cau_quyet_dinh_hien_than.md`, `P3_ICD.md` (bản chụp v3 của `00_Phuong_phap/ICD.md`, không sửa tay), `P3_Bo_cuc_so_bo.md`, `P3_Bo_cuc_dinh_hinh.md`, `P3_DFX_va_3_quy_tac.md`, `P3_Danh_gia_Rt_Re.md`, `P3_BOM_so_bo.md`, `P3_Phuong_an_che_tao.md`, `P3_Du_toan.md`, `P3_Ho_so_ban_giao.md`;
 - `CAD/<MA>_Tong_the_R<n>.step`;
 - hồ sơ ĐK R0.
 
-Bảng ICD có các cột: `ID | Bên A | Bên B | Loại (cơ/điện/dữ liệu/thủy lực) | Thông số | Trạng thái (chốt/TBD) | Chủ`.
+Bảng ICD theo `helix-sync.md`, mục 2: `ID | Bên A | Bên B | Loại | Thông số | Tới hạn | Trạng thái | Chủ | Giả định | Hạn kiểm`. Trạng thái: `Chưa định` → `Nháp` → `Thống nhất` → `Chốt`.
 
 **Cổng G3:**
 
@@ -172,11 +181,13 @@ Bảng ICD có các cột: `ID | Bên A | Bên B | Loại (cơ/điện/dữ li�
 | G3-e | Bố cục định hình đã kiểm chức năng, độ bền, không gian, tài chính | Có bằng chứng |
 | G3-f | Phương án so sánh cùng mức hiện thân; điểm yếu xử lý hoặc chuyển có chủ | 100% |
 | G3-g | 3 quy tắc + checklist Fig. 7.3 cho mọi cụm chính | 100% |
-| G3-h | ICD không còn TBD ở giao diện tới hạn | 0 |
+| G3-h | ICD v3: giao diện tới hạn chưa `Chốt` | 0 |
 | G3-i | Mọi hồ sơ "Khởi tạo = P3" có R0; hồ sơ "Chốt = P3" ở bản chốt; A.3 đồng bộ | 100% |
 | G3-j | Biên dự trữ công suất/năng lượng | ≥ 20% |
 | G3-k | Có mô hình 3D tích hợp; ICD trỏ vào mô hình | Có |
 | G3-l | Dự toán dự thảo có trước bước 13 | Có |
+| G3-m | ICD v3: tỷ lệ giao diện `Chốt` | ≥ 80% |
+| G3-n | Sổ nợ: mục `CAO` còn mở; tổng mục còn mở | 0; < 5 |
 
 ## 5. P4 — Chi tiết `[PB-EDSA]` §7.8
 
@@ -199,6 +210,7 @@ P3 và P4 chồng lấn với chi tiết có thời gian giao hàng dài.
 Thêm các hold point: thử kín, thử nghiêng, chạy thử. Giờ công ghi theo mã công đoạn, ghi cả giờ chờ.
 
 **Đầu ra** → `04_P4_Chi_tiet/`:
+- `00_Phuong_phap/ICD.md` lên **v4**; sổ nợ đóng hết;
 - `P4_Danh_muc_ban_ve_che_tao.md`, `P4_BOM_san_xuat.md`, `P4_Ke_hoach_kiem_tra_ITP_FAT.md`, `P4_Trinh_tu_lap_rap.md`, `P4_Phuong_an_che_tao.md`, `P4_Du_toan_chot.md`, `P4_Ho_so_ban_giao_che_tao.md`;
 - hồ sơ ĐK bản chốt.
 
@@ -206,13 +218,15 @@ Thêm các hold point: thử kín, thử nghiêng, chạy thử. Giờ công ghi
 
 | # | Tiêu chí | Ngưỡng |
 |---|---|---|
-| GR-a | Sẵn sàng chế tạo, có kế hoạch thử thực địa (Gate 4) | Đạt (ngưỡng điểm theo `[KN:helix-quality-gate]`) |
+| GR-a | Bản vẽ chế tạo 25%, BOM chốt 20%, kế hoạch kiểm tra ITP/FAT 20%, hướng dẫn lắp ráp 15%, sẵn sàng vật tư–xưởng–thiết bị thử và kế hoạch thử thực địa 20% (ánh xạ từ Gate 4 của HELIX) | ≥ 3,5/4,0 |
 | GR-b | Đủ 4 bước kiểm §7.8 | 100% bản vẽ, bảng kê |
 | GR-c | Có hướng dẫn sản xuất, lắp ráp, vận chuyển, vận hành | Có |
 | GR-d | ITP có HP-0…HP-5 + thử kín, nghiêng, chạy thử | Có |
 | GR-e | Script A.8: mã danh mục = khung tên = header = tên tệp; số tờ n/N; 1 tên tàu; ô ký không trống | 0 lỗi |
 | GR-f | Mỗi D có quy trình I.* hoặc bản tính chứng minh | 100% |
 | GR-g | Dự toán chốt trong ngưỡng G3; không giá nhà cung cấp | Đạt |
+| GR-h | ICD v4: tỷ lệ giao diện `Chốt` | 100% |
+| GR-i | Sổ nợ: mục còn mở | 0 |
 
 ## 6. Hợp đồng bàn giao và vòng lặp
 
@@ -221,7 +235,8 @@ Thêm các hold point: thử kín, thử nghiêng, chạy thử. Giờ công ghi
 - **Phát hiện có chủ.** Mỗi phát hiện có đúng 1 chủ (tra danh mục). GATE không sửa.
 - **Duyệt lại có giới hạn.** Chỉ kiểm lại các phát hiện và mục bị ảnh hưởng.
 - **Lỗi gốc ở phase trước.** Mở `CR-<nn>` trong thư mục P1; P1 cập nhật danh sách yêu cầu (tăng phiên bản); agent phase hiện tại đánh giá ảnh hưởng. Không quay lại toàn bộ phase.
-- **Giới hạn vòng.** Tối đa 2 lần CẦN SỬA ở cùng cổng. Lần 3 thì trình CEO một trong ba hướng: chấp nhận có điều kiện, quay lại phase trước, hoặc thu hẹp phạm vi.
+- **Giới hạn vòng.** Tối đa 2 lần CẦN SỬA ở cùng cổng. Lần 3 thì trình CEO một trong ba hướng: chấp nhận có điều kiện, quay lại phase trước, hoặc thu hẹp phạm vi. Điểm dòng `-a` dưới 2,5 thì trình ba hướng này ngay ở lần đó.
+- **Sổ sống.** Preflight đọc `ICD.md` và `So_no_tich_hop.md`. Cuối phase, agent phase nâng phiên bản sổ giao diện, cập nhật sổ nợ, ghi nhật ký; Lead chạy `check_icd_debt.py --gate <cổng>` trước khi trình cổng.
 - **Truy vết.** Mọi biên bản cổng và CR giữ lại, đánh số R tăng dần.
 
 ## 7. Phương án chế tạo và dự toán theo phase (chủ trì CT)
@@ -236,5 +251,6 @@ Thêm các hold point: thử kín, thử nghiêng, chạy thử. Giờ công ghi
 ## 8. Giới hạn nguồn
 
 - Tiêu chí cổng lấy từ skill KN-Stack, kèm kiểm tra rút từ sách Pahl–Beitz. Pahl–Beitz không định nghĩa cổng.
+- Sổ giao diện có phiên bản, sổ nợ tích hợp, nhật ký thiết kế, mức điểm HELIX và trọng số của GR-a là ánh xạ từ HELIX (`helix-integration-debt`, `helix-design-journal`, `helix-quality-gate`), không phải của Pahl–Beitz. Ngưỡng 80% và «dưới 5 mục» ở G3 lấy từ chỉ tiêu cuối Phase 3 của HELIX.
 - Xếp hồ sơ đăng kiểm vào phase là ánh xạ.
 - Mọi điều khoản quy chuẩn chưa đối chiếu văn bản gốc thì giữ CXM.

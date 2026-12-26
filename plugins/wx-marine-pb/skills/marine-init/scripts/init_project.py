@@ -31,7 +31,9 @@ PHASE_DIRS = {
     "03_P3_Hien_than": ["Chuyen_nganh", "CAD"],
     "04_P4_Chi_tiet": ["Chuyen_nganh", "CAD"],
 }
-COPY_REFS = ("agent-rules.md", "pahl-beitz-marine.md", "vessel-profiles.md")
+COPY_REFS = ("agent-rules.md", "pahl-beitz-marine.md", "vessel-profiles.md", "helix-sync.md")
+# Disciplines that own physical or data interfaces, in registry order.
+ICD_SIDES = ("NA", "HD", "KC", "ME", "C2", "TB")
 NB_KEYS = ("PB_FM", "PB_T1", "KL9", "PB_21", "PB_EDSA", "VDI2221", "TKHT", "NAC", "FAB", "MISSION")
 ROW_RE = re.compile(r"^[A-I]\.\d+$")
 
@@ -190,6 +192,78 @@ def naming_skeleton(args: argparse.Namespace) -> str:
     ])
 
 
+def living_header(code: str) -> str:
+    return (
+        f"---\ntai_lieu: {code}\nphase: P1\nchu_tri: mpb-p1-task-clarify\nphien_ban: R0\n"
+        f"ngay: {dt.date.today().isoformat()}\ntrang_thai: du-thao\ncan_cu: [helix-sync.md]\n---\n\n"
+    )
+
+
+def icd_skeleton(args: argparse.Namespace, d: dict) -> str:
+    """ICD v0: one undefined row per pair of enabled disciplines, plus environment rows."""
+    sides = [s for s in ICD_SIDES if s not in ("C2", "TB") or d[s.lower()] == "co"]
+    rows = [
+        f"| IF-{a}-{b}-01 | {a} | {b} | — | — | k | Chưa định | — | — | — |"
+        for i, a in enumerate(sides) for b in sides[i + 1:]
+    ]
+    rows += [
+        "| IF-MT-NA-01 | MT | NA | môi trường | — | c | Chưa định | NA | — | — |",
+        "| IF-MT-CT-01 | MT | CT | môi trường | — | k | Chưa định | CT | — | — |",
+    ]
+    return (
+        living_header("ICD")
+        + f"# SỔ GIAO DIỆN — {args.ma}\n\n"
+        "Phiên bản sổ: **v0** (khung lúc khởi tạo). Quy ước: `helix-sync.md`, mục 2. "
+        "Agent phase đang chủ trì ghi sổ này; chuyên ngành đề nghị qua phiếu TL.\n\n"
+        "| ID | Bên A | Bên B | Loại | Thông số | Tới hạn | Trạng thái | Chủ | Giả định | Hạn kiểm |\n"
+        "|---|---|---|---|---|---|---|---|---|---|\n"
+        + "\n".join(rows)
+        + "\n\n## Lịch sử thay đổi\n\n"
+        "| Ngày | ID | Giá trị cũ | Giá trị mới | Lý do | Ai duyệt |\n|---|---|---|---|---|---|\n"
+    )
+
+
+def debt_skeleton(args: argparse.Namespace, d: dict) -> str:
+    return (
+        living_header("SO-NO")
+        + f"# SỔ NỢ TÍCH HỢP — {args.ma}\n\n"
+        "Quy ước: `helix-sync.md`, mục 3. Mức: CAO chặn cổng hiện tại; TB đóng trước cổng kế tiếp; THẤP không chặn.\n\n"
+        "| ID | Mô tả | Mức | Chủ | Ngày mở | Hạn | Nguồn | Trạng thái |\n|---|---|---|---|---|---|---|---|\n"
+    )
+
+
+def journal_skeleton(args: argparse.Namespace, d: dict) -> str:
+    return (
+        living_header("NHAT-KY")
+        + f"# NHẬT KÝ THIẾT KẾ — {args.ma}\n\n"
+        "Chỉ ghi thêm, mới nhất ở cuối. Mẫu mục: `helix-sync.md`, mục 4.\n\n"
+        f"## {dt.date.today().isoformat()} — P1 — liên ngành\n"
+        "- **Người ghi:** marine-init\n"
+        f"- **Quyết định:** khởi tạo hồ sơ dự án loại `{d['loai']}`, C2 `{d['c2']}`, TB `{d['tb']}` — lý do: tham số lúc khởi tạo — phương án bị loại: không\n"
+        "- **Ai quyết:** CHỜ CEO (xác nhận `Project_profile.md`)\n"
+        "- **Giao diện:** sổ v0\n- **Giả định:** không\n- **Nợ:** không\n- **Bị chặn:** không\n"
+        "- **Phần AI làm / người sửa:** script sinh khung\n"
+    )
+
+
+def status_skeleton(args: argparse.Namespace, d: dict) -> str:
+    return (
+        living_header("TRANG-THAI")
+        + f"# TRẠNG THÁI DỰ ÁN — {args.ma}\n\n"
+        "Một dòng cho mỗi lần chấm cổng, Lead ghi sau khi CEO quyết. Quy ước: `helix-sync.md`, mục 1.\n\n"
+        "| Cổng | Lần | Ngày | Điểm -a | Kết luận đề xuất | Mức điểm HELIX | Quyết định CEO | ICD % Chốt | Nợ mở (CAO) |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+    )
+
+
+LIVING = (
+    ("ICD.md", icd_skeleton),
+    ("So_no_tich_hop.md", debt_skeleton),
+    ("Nhat_ky_thiet_ke.md", journal_skeleton),
+    ("Trang_thai_du_an.md", status_skeleton),
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--root", required=True, help="Project folder (the <HS> tree is created inside)")
@@ -211,6 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dieu-phoi", choices=("wxhub", "agent_tool"), default="agent_tool")
     p.add_argument("--notebooks", default="", help="JSON file mapping PB_FM/NAC/... to notebook IDs")
     p.add_argument("--force", action="store_true", help="Overwrite an existing Project_profile.md")
+    p.add_argument("--only-living", action="store_true", help="Existing project: add missing living files and helix-sync.md, change nothing else")
     args = p.parse_args(argv)
 
     if args.nguoi is not None and args.nguoi < 0:
@@ -220,6 +295,22 @@ def main(argv: list[str] | None = None) -> int:
 
     hs = Path(args.root) / args.hs
     profile = hs / "00_Phuong_phap" / "Project_profile.md"
+    if args.only_living:
+        if not profile.exists():
+            print(f"ERROR: {profile} not found; --only-living is for an existing project.", file=sys.stderr)
+            return 2
+        added = []
+        for name, text in [("helix-sync.md", None)] + [(n, fn(args, d)) for n, fn in LIVING]:
+            target = profile.parent / name
+            if target.exists():
+                continue
+            if text is None:
+                shutil.copyfile(REF_DIR / name, target)
+            else:
+                target.write_text(text, encoding="utf-8")
+            added.append(name)
+        print(json.dumps({"ho_so": str(hs), "added": added}, ensure_ascii=False, indent=2))
+        return 0
     if profile.exists() and not args.force:
         print(f"ERROR: {profile} already exists; use --force to overwrite.", file=sys.stderr)
         return 2
@@ -235,6 +326,12 @@ def main(argv: list[str] | None = None) -> int:
     profile.write_text(render_profile(args, d, notebooks), encoding="utf-8")
     for name in COPY_REFS:
         shutil.copyfile(REF_DIR / name, hs / "00_Phuong_phap" / name)
+
+    # Living files hold project work: never overwritten, even with --force.
+    for name, fn in LIVING:
+        target = hs / "00_Phuong_phap" / name
+        if not target.exists():
+            target.write_text(fn(args, d), encoding="utf-8")
 
     cat_text, kept, dropped = build_catalogue(args, d)
     dk = hs / "90_Dang_kiem"

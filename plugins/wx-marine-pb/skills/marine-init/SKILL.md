@@ -23,10 +23,13 @@ python "${CLAUDE_PLUGIN_ROOT}/skills/marine-init/scripts/init_project.py" \
 ```
 Script:
 - tạo `<HS>/00_Phuong_phap`, `00_Dau_vao`, `01…04` (kèm `Chuyen_nganh`, `CAD`, `Van_ban`), `90_Dang_kiem/K00…K08`;
-- ghi `Project_profile.md`, chép `agent-rules.md`, `pahl-beitz-marine.md`, `vessel-profiles.md`;
+- ghi `Project_profile.md`, chép `agent-rules.md`, `pahl-beitz-marine.md`, `vessel-profiles.md`, `helix-sync.md`;
+- sinh bốn tệp sống trong `00_Phuong_phap/`: `ICD.md` (sổ giao diện v0: mỗi cặp chuyên ngành đang bật một dòng), `So_no_tich_hop.md`, `Nhat_ky_thiet_ke.md`, `Trang_thai_du_an.md`;
 - sinh `Danh_muc_ho_so_dang_kiem.md` (lọc theo điều kiện, giải chủ trì dự phòng `A|B`), khung `Ma_tran_can_cu.md`, `Mau_khung_ten_va_quy_uoc.md`.
 
-An toàn: hồ sơ dự án đã có thì dừng (mã thoát 2) trừ khi có `--force`. Kể cả với `--force`, ma trận và quy ước không bị ghi đè; danh mục mới ghi ra `Danh_muc_ho_so_dang_kiem.moi.md` để gộp tay.
+Dự án đã khởi tạo bằng bản cũ: thêm `--only-living` để chỉ sinh các tệp sống còn thiếu và `helix-sync.md`, không đổi gì khác.
+
+An toàn: hồ sơ dự án đã có thì dừng (mã thoát 2) trừ khi có `--force`. Kể cả với `--force`, ma trận, quy ước và bốn tệp sống không bị ghi đè; danh mục mới ghi ra `Danh_muc_ho_so_dang_kiem.moi.md` để gộp tay.
 
 ## 3. Kiểm
 ```bash

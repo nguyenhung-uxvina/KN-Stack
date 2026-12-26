@@ -9,7 +9,7 @@
       "name": "wx-marine-pb",
       "source": "./wx-marine-pb",
       "description": "He multi-agent Pahl-Beitz cho thiet ke phuong tien noi: USV, xuong co nguoi lai, phuong tien noi dac biet, ban ngam/UUV.",
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ]
 }

@@ -10,6 +10,7 @@ allowed-tools: ["Read", "Write", "Glob", "Grep", "Bash", "PowerShell", "Agent", 
 ## 1. Chuẩn bị
 - Tìm `<HS>` (Glob `**/00_Phuong_phap/Project_profile.md`); đọc bảng tiêu chí của cổng trong `pahl-beitz-marine.md`.
 - Xác nhận gói bàn giao của phase đã có (`P<n>_Ho_so_ban_giao.md`). Chưa có thì quay lại `marine-phase`.
+- Chạy `python "${CLAUDE_PLUGIN_ROOT}/scripts/check_icd_debt.py" --project <HS> --gate <cổng>` và đưa kết quả cho reviewer.
 - Xác định lần chấm: lần đầu, hay chấm lại (R<k+1>, chỉ phạm vi phát hiện cũ và mục bị ảnh hưởng).
 
 ## 2. Giao chấm
@@ -19,6 +20,7 @@ Gọi Agent `subagent_type: "wx-marine-pb:mpb-gate-reviewer"` (hoặc việc WX-
 - Mỗi điểm có bằng chứng file:dòng; mở vài dòng để kiểm thật.
 - Không có giá trị `CHỜ CEO` nào bị coi là đã duyệt.
 - Điều kiện chuyển phase có chủ và hạn.
+- Biên bản có mức điểm HELIX của dòng `-a`. Điểm dưới 2,5 thì trình CEO ba hướng ngay.
 - Cùng một cổng đã CẦN SỬA 2 lần thì lần 3 trình CEO ba hướng (sửa hẹp / nhận có điều kiện / dừng).
 
 ## 4. Trình CEO
@@ -28,6 +30,11 @@ Dùng AskUserQuestion, mỗi câu tự đứng được:
 - các câu `CHỜ CEO` cần chốt ở cổng này.
 
 Ghi quyết định CEO vào cuối biên bản (mục "Quyết định CEO", ngày). Agent không tự ghi quyết định thay CEO.
+
+Sau khi CEO quyết, bạn (Lead) ghi ba chỗ, theo `helix-sync.md`:
+- một dòng vào `<HS>/00_Phuong_phap/Trang_thai_du_an.md` (cổng, lần, ngày, điểm, kết luận đề xuất, mức điểm HELIX, quyết định CEO, tỷ lệ giao diện `Chốt`, số nợ mở);
+- mỗi điều kiện chuyển phase thành một mục trong `So_no_tich_hop.md`;
+- một mục nhật ký ghi quyết định của CEO.
 
 ## 5. Sau cổng
 - ĐẠT / ĐẠT CÓ ĐIỀU KIỆN: chạy `marine-phase` phase kế tiếp, điều kiện đưa vào preflight.
