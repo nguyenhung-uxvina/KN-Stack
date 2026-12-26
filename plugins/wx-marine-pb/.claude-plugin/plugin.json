@@ -1,0 +1,10 @@
+{
+  "name": "wx-marine-pb",
+  "version": "0.1.0",
+  "description": "Hệ multi-agent thiết kế phương tiện nổi theo Pahl-Beitz (P1→P4, cổng G1/G2/G3/GR): 13 agent phase + chuyên ngành + cổng, cấu hình theo hồ sơ dự án cho USV, xuồng có người lái, phương tiện nổi đặc biệt, bán ngầm/UUV.",
+  "author": {
+    "name": "Workshop X"
+  },
+  "license": "UNLICENSED",
+  "keywords": ["pahl-beitz", "naval-architecture", "usv", "boat-design", "multi-agent", "classification", "vdi-2225"]
+}
